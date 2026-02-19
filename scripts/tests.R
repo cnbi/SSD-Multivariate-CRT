@@ -252,3 +252,27 @@ for (i in test_random) {
     index <- index + 1
 }
 
+
+# Omnibus test------------------------------------------------------------------
+
+set.seed(2916)
+test_random <- round(runif(n = 5, min = 1, max = nrow(design_matrix_n2)))
+results <- vector("list", 5)
+index <- 1
+for (i in test_random) {
+    results[[index]] <- SSD_mult_CRT("omnibus",
+                                     effect_sizes = c(design_matrix_n2[i, 1], design_matrix_n2[i, 2]),
+                                     n1 = design_matrix_n2[i, 9],
+                                     n2 = 26,
+                                     ndatasets = 100,
+                                     out_specific_ICC = c(design_matrix_n2[i, 3], 0.1),
+                                     intersubj_between_outICC = design_matrix_n2[i, 4],
+                                     intrasubj_between_outICC = design_matrix_n2[i, 5],
+                                     pmp_thresh = design_matrix_n2[i, 6],
+                                     eta = design_matrix_n2[i, 7],
+                                     fixed = as.character(design_matrix_n2[i, 8]),
+                                     max = 100,
+                                     master.seed = 1629,
+                                     Bayes_pack = "bain")
+    index <- index + 1
+}
