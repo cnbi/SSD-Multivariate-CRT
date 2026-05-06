@@ -13,7 +13,7 @@
 SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000, out_specific_ICCs, 
                          intersubj_between_outICC, intrasubj_between_outICC,
                          pmp_thresh = 0.9, eta = 0.8, fixed = "n1", difference = 0.2, max,
-                         master.seed, Bayes_pack, nlme_package = FALSE) {
+                         master.seed, Bayes_pack, nlme_package = FALSE, density = FALSE) {
     # Libraries
     required_packages <- c("MASS", "dplyr", "numDeriv", "stringr", "stargazer", "lavaan", "nlme",
                            "tidyr")
@@ -65,6 +65,9 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
         effect_sizesH2 <- c(effect_sizes[1] + (2*difference), effect_sizes[2])
         H1_print <- hypothesis_maker(c("Outcome1", "Outcome2"), difference, "<")
         H2_print <- hypothesis_maker(c("Outcome1", "Outcome2"), difference, ">")
+        if (density == TRUE) {
+            H1 <- "Outcome1-Outcome2=0"
+        }
     }
     
     #Starting values

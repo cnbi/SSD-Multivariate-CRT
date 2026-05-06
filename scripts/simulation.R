@@ -6,9 +6,9 @@ library(tidyverse)
 ## Design matrix-----------------------------------------------------------------
 # General factors
 eff_size <- c(0.3, 0.5, 0.7, 0.9)
-outcome_icc <- c(0.01, 0.05)
-intersubj_icc <- c(0.005, 0.025)
-intrasubj_icc <- c(0.2, 0.5)
+outcome_icc <- c(0.01, 0.05)   #rho0
+intersubj_icc <- c(0.005, 0.025) #rho1
+intrasubj_icc <- c(0.2, 0.5)  #rho2
 pmp_thresh <- c(0.9, 0.95)
 eta <- c(0.8)
 
@@ -189,12 +189,13 @@ simulation_parallelised(
 
 ## Collect results in one matrix --------------------------------------------------
 results_iu <- collect_results(
-  design_matrix = design_matrix_n2,
-  results_folder = folder_results,
+  design_matrix = design_matrixN2,
+  results_folder = "IU2",
   finding = "N2",
   name_results = "FindN2_IU_", 
   file_name = "results_iu", 
-  test = "intersection-union"
+  test = "intersection-union",
+  save = TRUE
 )
 
 times_iu <- collect_times(
@@ -504,13 +505,13 @@ times_omni <- collect_times(
 library(ggplot2)
 library(dplyr)
 
-results_FindN2_IU <- readRDS("IU/results_FindN2_IU.RDS")
+# results_FindN2_IU <- readRDS("IU2/results_FindN2_IU.RDS")
 #ICCs
-results_iu <- results_FindN2_IU
-rho_labs_intra <- c("rho[1]~0.2", "rho[1]~0.5")
+results_iu
+rho_labs_intra <- c("rho[2]~'='~0.2", "rho[2]~'='~0.5")
 # rho_labs_intra <- c("rho[1]*': 0.2'", "rho[1]*': 0.5'")
 names(rho_labs_intra) <- c("0.2", "0.5")
-rho_labs_inter <- c("rho[2]~0.005", "rho[2]~0.025")
+rho_labs_inter <- c("rho[1]~'='~0.005", "rho[1]~'='~0.025")
 names(rho_labs_inter) <- c("0.005", "0.025")
 results_iu_plot <- results_iu[(results_iu$eff_size1 == 0.3) &
                                 (results_iu$eff_size2 == 0.5) &
@@ -659,11 +660,11 @@ ggsave(
 
 # OMNIBUS #
 #ICCs
-results_FindN2_omni <- readRDS("omnibus/results_FindN2_omni.RDS")
-results_omni <- results_FindN2_omni
-rho_labs_intra <- c("rho[1]~0.2", "rho[1]~0.5")
+# results_FindN2_omni <- readRDS("omnibus/results_FindN2_omni.RDS")
+results_omni
+rho_labs_intra <- c("rho[2]~'='~0.2", "rho[2]~'='~0.5")
 names(rho_labs_intra) <- c("0.2", "0.5")
-rho_labs_inter <- c("rho[2]~0.005", "rho[2]~0.025")
+rho_labs_inter <- c("rho[1]~'='~0.005", "rho[1]~'='~0.025")
 names(rho_labs_inter) <- c("0.005", "0.025")
 results_omni_plot <- results_omni[(results_omni$eff_size1 == 0.3) &
                                     (results_omni$eff_size2 == 0.5) &
@@ -830,13 +831,11 @@ collect_times(
 
 ## Data
 results_FindN2_homoge <- readRDS("homogeneity/results_FindN2_homoge.RDS")
-results_homoge <- results_FindN2_homoge
+results_homoge <- results_homog
 ## ICCs
-rho_labs_intra <- c("Intrasubject \nbetween-outcome: 0.2",
-                    "Intrasubject \nbetween-outcome: 0.5")
+rho_labs_intra <- c("rho[2]~'='~0.2", "rho[2]~'='~0.5")
 names(rho_labs_intra) <- c("0.2", "0.5")
-rho_labs_inter <- c("Intersubject \nbetween-outcome: 0.005",
-                    "Intersubject \nbetween-outcome: 0.025")
+rho_labs_inter <- c("rho[1]~'='~0.005", "rho[1]~'='~0.025")
 names(rho_labs_inter) <- c("0.005", "0.025")
 results_homoge_plot <- results_homoge[(results_homoge$eff_size1 == 0.3) &
                                         (results_homoge$pmp_thresh == 0.95) &
@@ -851,7 +850,7 @@ base <- ggplot(
   )
 ) +
   geom_point() + geom_line() + scale_color_brewer(palette = "Set2") +
-  scale_fill_brewer("Set2") + labs(color = "Outcome-specific", shape = "Outcome-specific") +
+  scale_fill_brewer("Set2") + labs(color = bquote(rho[0]), shape = bquote(rho[0])) +
   xlab("Cluster size") + ylab("Number of clusters") +
   theme(legend.position = "bottom", text =  element_text(size = 12)) + ylim(0, (280)) +
   scale_x_continuous(breaks = c(5, 15, 30))
@@ -861,7 +860,8 @@ plot_iccs_homoge <- base + facet_grid(
   cols = vars(intrasubj_between_outICC),
   labeller = labeller(
     intersubj_between_outICC = rho_labs_inter,
-    intrasubj_between_outICC = rho_labs_intra
+    intrasubj_between_outICC = rho_labs_intra,
+    .default = label_parsed
   )
 )
 plot_iccs_homoge
