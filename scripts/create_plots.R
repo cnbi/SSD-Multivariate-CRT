@@ -1,9 +1,6 @@
 ################## Function for plot ###############################
 
 # Density plot
-
-
-
 density_plot <- function(data){
     if (!require("ggplot2")) {install.packages("ggplot2")} #Plots
     if (!require("cowplot")) {install.packages("cowplot")} #Side-by-side plot

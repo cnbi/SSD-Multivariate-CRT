@@ -46,7 +46,8 @@ print_results_multiv <- function(object_result, test, list_hypo) {
     # row <- paste(rep("=", nchar(title)), collapse = "")
     # cat(row, "\n")
     
-    if (test == "intersection-union") {    # Print intersection-union
+    if (test == "intersection-union") {
+        # Print intersection-union
         title <- "Sample Size Determination for Intersection-Union Test"
         header <- paste(rep("*", nchar(title)), collapse = "")
         cat(header, "\n")
@@ -57,17 +58,17 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         
         # Create dataframe with results
         results_PMP <- data.frame("Hypothesis" = character(),
-                                  "Prop_PMP" = numeric(),
+                                  "Prop_BF" = numeric(),
                                   "error" = numeric())
-        results_BF <- data.frame("h" = character(),
+        results_BF <- data.frame("Hypothesis" = character(),
                                  "P_BF1m" = numeric(),
                                  "P_BFm1" = numeric())
         names(results_PMP) <- c("Hypothesis",
-                                paste("P(PMP > ", object_result$pmp_thresh, "| H)"),
+                                paste("P(PMP | Hm)"),
                                 " Error")
-        names(results_BF) <- c("Hypothesis", 
-                               paste("BF.1m| H1"),
-                               paste("BF.m1| Hm"))
+        names(results_BF) <- c("Hypothesis (m)", 
+                               paste("BF.1m > ", object_result$bf_thresh, "| H1"),
+                               paste("BF.m1 > ", object_result$bf_thresh, "| Hm"))
         
         ## First column
         for (h in 2:length(list_hypo)) {
@@ -78,37 +79,41 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         }
         
         ## Second column
-        results_BF[1, 2] <- median(object_result$data$results_H1[, 2]) #BF_12
-        results_BF[2, 2] <- median(object_result$data$results_H1[, 3]) #BF_13
-        results_BF[3, 2] <- median(object_result$data$results_H1[, 4]) #BF_14
+        results_BF[1, 2] <- object_result$Empirical.prob$Proportion.BF12
+        results_BF[2, 2] <- object_result$Empirical.prob$Proportion.BF13
+        results_BF[3, 2] <- object_result$Empirical.prob$Proportion.BF1c
         
-        results_PMP[1, 2] <- object_result$Proportion.PMP1
-        results_PMP[2, 2] <- object_result$Proportion.PMP2
-        results_PMP[3, 2] <- object_result$Proportion.PMP3
-        results_PMP[4, 2] <- object_result$Proportion.PMP4
+        results_PMP[1, 2] <- mean(object_result$data$results_H1[, "PMP.1"]) #BF_12
+        results_PMP[2, 2] <- mean(object_result$data$results_H2[, "PMP.2"]) #BF_13
+        results_PMP[3, 2] <- mean(object_result$data$results_H3[, "PMP.3"]) #BF_14
+        results_PMP[4, 2] <- mean(object_result$data$results_H4[, "PMP.c"]) #BF_14
+        
         
         ## Third column
-        results_BF[1, 3] <- median(object_result$data$results_H2[, 2]) #BF_21
-        results_BF[2, 3] <- median(object_result$data$results_H3[, 2]) #BF_31
-        results_BF[3, 3] <- median(object_result$data$results_H4[, 2]) #BF_41
+        results_BF[1, 3] <- object_result$Empirical.prob$Proportion.BF21
+        results_BF[2, 3] <- object_result$Empirical.prob$Proportion.BF31
+        results_BF[3, 3] <- object_result$Empirical.prob$Proportion.BFc1
         
-        results_PMP[1, 3] <- 1 - object_result$Proportion.PMP1
-        results_PMP[2, 3] <- 1 - object_result$Proportion.PMP2
-        results_PMP[3, 3] <- 1 - object_result$Proportion.PMP3
-        results_PMP[4, 3] <- 1 - object_result$Proportion.PMP4
+        results_PMP[1, 3] <- 1 - mean(object_result$data$results_H1[, "PMP.1"])
+        results_PMP[2, 3] <- 1 - mean(object_result$data$results_H2[, "PMP.2"])
+        results_PMP[3, 3] <- 1 - mean(object_result$data$results_H3[, "PMP.3"])
+        results_PMP[4, 3] <- 1 - mean(object_result$data$results_H4[, "PMP.c"])
         
         # Print results
         cat("Number of clusters: ", object_result$n2, "\n")
         cat("Cluster size: ", object_result$n1, "\n")
-        stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
+        stargazer::stargazer(results_BF, type = "text", summary = FALSE)
         # Print eta
         cat("\n", paste(c("\u03B7 = ", object_result$eta)), "\n")
         cat("\n")
-        stargazer::stargazer(results_BF, type = "text", summary = FALSE)
+        # Print PMPs for each hypothesis
+        stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
         cat("***********************************************************************", "\n")
         # TODO: Add a conclusion of how to interpret the PMP and 1-PMP.
         
-    } else if (test == "homogeneity") {    # Print homogeneity of effect size
+        
+    } else if (test == "homogeneity") {
+        # Print homogeneity of effect size
         title <- "Sample Size Determination for Homogeneity of Effect Sizes Test"
         header <- paste(rep("*", nchar(title)), collapse = "")
         cat(header, "\n")
@@ -121,13 +126,14 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         results_PMP <- data.frame("h" = character(),
                                   "Prop_PMP" = numeric(),
                                   "Error" = numeric())
-        names(results_PMP) <- c("Hypothesis",
-                                paste("P(PMP > )", object_result$pmp_thresh, "| H"),
+        names(results_PMP) <- c("Hypothesis (m)",
+                                paste("P(PMP | Hm)"),
                                 "Error")
         results_BF <- data.frame("h" = character(),
                                  "Med_BF" = numeric())
-        names(results_BF) <- c("Hypothesis",
-                               "Median BF|H")
+        names(results_BF) <- c("Hypothesis (m)",
+                               paste("BF.m > ", object_result$bf_thresh, "| Hm"),
+                               paste("BF.m > ", object_result$bf_thresh, "| Hm"))
         
         # First columns
         for (h in 1:length(list_hypo)) {
@@ -137,25 +143,26 @@ print_results_multiv <- function(object_result, test, list_hypo) {
             results_BF[h, 1] <- paste("Hypothesis", h)
         }
         # Second columns
-        results_PMP[1, 2] <- object_result$Proportion.PMP1
-        results_PMP[2, 2] <- object_result$Proportion.PMP2
+        results_PMP[1, 2] <- mean(object_result$data$results_H1[, "PMP.1"])
+        results_PMP[2, 2] <- mean(object_result$data$results_H2[, "PMP.2"])
         
-        results_BF[1, 2] <- median(object_result$data$results_H1[, 2]) #BF_12
-        results_BF[2, 2] <- median(object_result$data$results_H2[, 2]) #BF_21
+        results_BF[1, 2] <- object_result$Empirical.prob$Proportion.BF12
+        results_BF[2, 2] <- object_result$Empirical.prob$Proportion.BF21
         
         # Third column
-        results_PMP[1, 3] <- 1 - object_result$Proportion.PMP1
-        results_PMP[2, 3] <- 1 - object_result$Proportion.PMP2
+        results_PMP[1, 3] <- 1 - mean(object_result$data$results_H1[, "PMP.1"])
+        results_PMP[2, 3] <- 1 - mean(object_result$data$results_H2[, "PMP.2"])
         
         # Print results
         cat("Number of clusters: ", object_result$n2, "\n")
         cat("Cluster size: ", object_result$n1, "\n")
-        stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
+        stargazer::stargazer(results_BF, type = "text", summary = FALSE)
         # Print eta
         cat("\n", paste(c("\u03B7 = ", object_result$eta)), "\n")
         cat("\n")
+        cat("\n", "Note: In the table, Hm is compared to the other hypothesis under study", "\n")
         # Print BF
-        stargazer::stargazer(results_BF, type = "text", summary = FALSE)
+        stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
         cat("***********************************************************************", "\n")
         # TODO: Add a conclusion of how to interpret the PMP and 1-PMP.
         
@@ -175,10 +182,10 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         results_BF <- data.frame("h" = character(),
                                  "P_BF1m" = numeric(),
                                  "P_BFm1" = numeric())
-        names(results_PMP) <- c("Hypothesis",
+        names(results_PMP) <- c("Hypothesis (m)",
                                 paste("P(PMP > )", object_result$pmp_thresh, "| H"),
                                 " Error")
-        names(results_BF) <- c("Hypothesis", 
+        names(results_BF) <- c("Hypothesis (m)", 
                                paste("BF.m4| Hm"),
                                paste("BF.4m| H4"))
         
@@ -191,34 +198,63 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         }
         
         ## Second column
-        results_PMP[1, 2] <- object_result$Proportion.PMP1
-        results_PMP[2, 2] <- object_result$Proportion.PMP2
-        results_PMP[3, 2] <- object_result$Proportion.PMP3
-        results_PMP[4, 2] <- object_result$Proportion.PMP4
+        results_PMP[1, 2] <- mean(object_result$data$results_H1[, "PMP.1"])
+        results_PMP[2, 2] <- mean(object_result$data$results_H2[, "PMP.2"])
+        results_PMP[3, 2] <- mean(object_result$data$results_H3[, "PMP.3"])
+        results_PMP[4, 2] <- mean(object_result$data$results_H4[, "PMP.c"])
         
-        results_BF[1, 2] <- median(object_result$data$results_H1[, 2]) #BF_14
-        results_BF[2, 2] <- median(object_result$data$results_H2[, 2]) #BF_24
-        results_BF[3, 2] <- median(object_result$data$results_H3[, 2]) #BF_34
+        results_BF[1, 2] <- object_result$Empirical.prob$Proportion.BF1c
+        results_BF[2, 2] <- object_result$Empirical.prob$Proportion.BF2c
+        results_BF[3, 2] <- object_result$Empirical.prob$Proportion.BF3c
         
         ## Third column
-        results_PMP[1, 3] <- 1 - object_result$Proportion.PMP1
-        results_PMP[2, 3] <- 1 - object_result$Proportion.PMP2
-        results_PMP[3, 3] <- 1 - object_result$Proportion.PMP3
-        results_PMP[4, 3] <- 1 - object_result$Proportion.PMP4
+        results_PMP[1, 3] <- 1 - mean(object_result$data$results_H1[, "PMP.1"])
+        results_PMP[2, 3] <- 1 - mean(object_result$data$results_H2[, "PMP.2"])
+        results_PMP[3, 3] <- 1 - mean(object_result$data$results_H3[, "PMP.3"])
+        results_PMP[4, 3] <- 1 - mean(object_result$data$results_H4[, "PMP.c"])
         
-        results_BF[1, 3] <- median(object_result$data$results_H4[, 2]) #BF_41
-        results_BF[2, 3] <- median(object_result$data$results_H4[, 3]) #BF_42
-        results_BF[3, 3] <- median(object_result$data$results_H4[, 4]) #BF_43
+        results_BF[1, 3] <- object_result$Empirical.prob$Proportion.BFc1
+        results_BF[2, 3] <- object_result$Empirical.prob$Proportion.BFc2
+        results_BF[3, 3] <- object_result$Empirical.prob$Proportion.BFc3
         
         # Print results
         cat("Number of clusters: ", object_result$n2, "\n")
         cat("Cluster size: ", object_result$n1, "\n")
-        stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
+        stargazer::stargazer(results_BF, type = "text", summary = FALSE)
         # Print eta
         cat("\n", paste(c("\u03B7 = ", object_result$eta)), "\n")
         cat("\n")
-        stargazer::stargazer(results_BF, type = "text", summary = FALSE)
+        stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
         cat("***********************************************************************", "\n")
         # TODO: Add a conclusion of how to interpret the PMP and 1-PMP.
     }
 }
+
+# Print SSD for the two-hypothesis set (tested hypothesis vs. its complement) ----
+print_results_two_hyp <- function(object_result, test, list_hypo) {
+    test_name <- ifelse(test == "intersection-union", "Intersection-Union", "Omnibus")
+    title <- paste0("Sample Size Determination for ", test_name, " Test (two hypotheses)")
+    header <- paste(rep("*", nchar(title)), collapse = "")
+    cat(header, "\n")
+    cat(title, "\n")
+    cat(paste(rep("-", nchar(title)), collapse = ""), "\n")
+    cat("Tested hypothesis (H*): ", object_result$tested_hypothesis, "\n")
+    cat("Complement (Hc): everything in the parameter space that is not H*", "\n")
+    cat("\n")
+    
+    results_BF <- data.frame(
+        "True scenario" = names(object_result$Empirical.prob),
+        "BF used" = ifelse(object_result$bf_used == "BF.1c",
+                           "BF.1c (H* vs Hc)", "BF.c1 (Hc vs H*)"),
+        "Prop" = round(unname(object_result$Empirical.prob), 3),
+        check.names = FALSE
+    )
+    names(results_BF)[3] <- paste("P(BF >", object_result$bf_thresh, "| scenario)")
+    
+    cat("Number of clusters: ", object_result$n2, "\n")
+    cat("Cluster size: ", object_result$n1, "\n")
+    stargazer::stargazer(results_BF, type = "text", summary = FALSE)
+    cat("\n", paste(c("\u03B7 = ", object_result$Desired.prob)), "\n")
+    cat("***********************************************************************", "\n")
+}
+

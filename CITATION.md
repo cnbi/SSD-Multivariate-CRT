@@ -1,1 +1,2 @@
 Please cite this project as follows:
+Barragan Ibanez, C. N. (2026, April 24). Sample Size Determination for Cluster Randomised Trials with Multiple Outcomes: A Bayesian Hypothesis Testing Approach. https://doi.org/10.17605/OSF.IO/G5YDK

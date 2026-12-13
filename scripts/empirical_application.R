@@ -8,7 +8,7 @@ library(parallel)
 library(nanoparquet)
 
 # Required functions
-source("find_n2_multiv.R")
+source("find_n2_multiv_v2.R")
 
 # Data
 self_affirmation <- read.csv(
@@ -20,6 +20,7 @@ self_affirmation <- read.csv(
   "exp_self-affirmation_data.csv",
   header = TRUE
 )
+
 
 #======================Data preparation=================================
 head(self_affirmation)
@@ -147,17 +148,16 @@ treatm_eff_selfefficacy_o <- unname(fix_eff[4])/sqrt(total_var_selfeff_o)
 
 #======================== Sample Size Determination ============================
 # Initial values----
-pmp_thres <- c(0.9)
+bf_thres <- 5
 eta <- c(0.8, 0.9)
-eff_sizes <- c(0.2, 0.3, 0.4, 0.5)
+eff_sizes <- c(0.3, 0.2)
 r <- 1
 n1 <- 12 # Average cluster size
 effects <- matrix(NA, ncol = 2, nrow = 16)
 for (i in 1:length(eff_sizes)) {
-    for (j in 1:length(eff_sizes)) {
-        effects[r, ] <- c(eff_sizes[i], eff_sizes[j])
-        r <- r + 1
-    }
+  effects[r, ] <- c(eff_sizes[i], 0.2)
+  r <- r + 1
+  
 }
 tests <- c("intersection-union", "omnibus", "homogeneity")
 simulation_grid <- expand.grid(pmp_thres, eta, tests)
@@ -175,10 +175,14 @@ write_parquet(simulation_grid, "sim_application")
 # H1 : |β1SelfWorth − β1SelfEff | < Δ
 # H2 : |β1SelfWorth − β1SelfEff | ≥ Δ
 
-folder_results <- "application3"
+folder_results <- "application4"
 if (!dir.exists(folder_results)) {
   dir.create(folder_results)
 }
+rho0_selfeff_b <- 0.01
+rho0_selfeff_o <- 0.01
+rho1 <- 0.005
+rho2 <- 0.9
 
 results <- mclapply(1:nrow(simulation_grid), function(Row) {
   
@@ -194,13 +198,13 @@ results <- mclapply(1:nrow(simulation_grid), function(Row) {
     out_specific_ICCs = c(rho0_selfeff_b, rho0_selfeff_o),
     intersubj_between_outICC = rho1,
     intrasubj_between_outICC = rho2,
-    pmp_thresh = simulation_grid[Row, "pmp_thres"],
+    pmp_thresh = simulation_grid[Row, "bf_thresh"],
     eta = simulation_grid[Row, "eta"],
     fixed = "n1",
     max = 300,
     master.seed = simulation_grid[Row, "seed"],
     Bayes_pack = "bain", 
-    difference = 0.3
+    difference = 0.3, min = 6
   )
   
   # Save result
