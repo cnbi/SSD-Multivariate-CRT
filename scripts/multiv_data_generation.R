@@ -10,10 +10,17 @@
 
 # TODO: The following code only works for n_outcomes =  2
 
-gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, intersubj_between_outICC, 
-                            intrasubj_between_outICC, n_outcomes, master.seed, homogeneity = FALSE,
-                            nlme_package){
-    
+gen_multiv_data <- function(ndatasets,
+                            n1,
+                            n2,
+                            effect_sizes,
+                            out_specific_ICCs,
+                            intersubj_between_outICC,
+                            intrasubj_between_outICC,
+                            n_outcomes,
+                            master.seed,
+                            homogeneity = FALSE,
+                            nlme_package) {
     if (homogeneity == TRUE) {
         marginal_variances <- c(30, 30)
     } else{
@@ -65,10 +72,24 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
     control_means <- rep(0, length(effect_sizes))
     
     # Objects to save results
-    output_multilevel <- vector(mode = "list", length = ndatasets)
-    data_list <- vector(mode = "list", length = ndatasets)
+    # output_multilevel <- vector(mode = "list", length = ndatasets)
+    # data_list <- vector(mode = "list", length = ndatasets)
+    fixed_eff <- vector("list", ndatasets)
+    var_cov <- vector("list", ndatasets)
+    ICCs <- vector("list", ndatasets)
+    
+    # Model in lavaan
+    model <- "
+    level: 1
+    y1 ~~ y2
+
+    level: 2
+    y1 + y2 ~ condition
+    y1 ~~ y2
+    "
+    
     set.seed(master.seed)
-    seeds <- sample(2^32/2, ndatasets)
+    seeds <- sample(2^32 / 2, ndatasets)
     
     # Random effects
     for (iteration in seq(ndatasets)) {
@@ -77,67 +98,80 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
         u0 <- MASS::mvrnorm(n2, rep(0, n_outcomes), sigma_u0)
         u0_y1 <- u0[, 1]
         u0_y2 <- u0[, 2]
-        u0_y1 <- rep.int(u0_y1,times = rep(n1, n2))
-        u0_y2 <- rep.int(u0_y2,times = rep(n1, n2))
+        u0_y1 <- rep.int(u0_y1, times = rep(n1, n2))
+        u0_y2 <- rep.int(u0_y2, times = rep(n1, n2))
         e_y1 <- e[, 1]
         e_y2 <- e[, 2]
         y1 <- control_means[1] + scaled_effects[1] * condition + u0_y1 + e_y1
         y2 <- control_means[2] + scaled_effects[2] * condition + u0_y2 + e_y2
-        my_data <- cbind(id_subj, cluster, condition, y1, y2)
-        data_list[[iteration]] <- as.data.frame(my_data)
+        my_data <- data.frame(
+            id_subj = id_subj,
+            cluster = cluster,
+            condition = condition,
+            y1 = y1,
+            y2 = y2
+        )
+        
+        rm(e, u0, u0_y1, u0_y2, e_y1, e_y2)
+        
+        if (nlme_package == FALSE) {
+            output_multilevel <- lavaan::sem(
+                model = list(model),
+                data = my_data,
+                cluster = "cluster")
+            
+            
+            #I can use clusterApply for a parallel version
+            
+            # Extract info
+            fixed_eff[[iteration]] <- extract_fix_eff_sem(output_multilevel,
+                             n_outcomes)
+            var_cov[[iteration]] <- extract_var_cov_sem(output_multilevel,
+                           n_outcomes)
+            # Calculate ICCs
+            ICCs[[iteration]] <- calc_ICCs_sem(output_multilevel,
+                        n_outcomes)
+            
+        } else {
+            # Convert to large format
+            long_dataset <- long_data(my_data, y1, y2)
+            # Fit model
+            output_multilevel <- lme_function(long_dataset)
+            # Extract fixed effects
+            fixed_eff[[iteration]] <- nlme::fixed.effects(output_multilevel)
+            # Extract variance-covariance matrix
+            var_cov[[iteration]] <-  vcov(output_multilevel)
+            # ICCs
+            ICCs[[iteration]] <- ICCs_nlme(output_multilevel, n_outcomes)
+            rm(long_dataset)
+        }
+        rm(output_multilevel, my_data)
+        
     }
     
-
+    
     # Multilevel SEM
-    if (nlme_package == FALSE) {
-        model <- "
-    level: 1
-    y1 ~~ y2
     
-    level: 2
-    y1 + y2 ~ condition
-    y1 ~~ y2
-    "
-        
-        # output_multilevel <- semList(model = model, dataList = data_list, cluster = "cluster", 
-        #                       store.failed = TRUE, iseed = seed, show.progress = TRUE)
-        
-        output_multilevel <- Map(lavaan::sem, model = list(model), data = data_list, cluster = "cluster")
-        
-        #I can use clusterApply for a parallel version
-        
-        # Extract info
-        fixed_eff <- Map(extract_fix_eff_sem, output_multilevel, list(n_outcomes))
-        var_cov <- Map(extract_var_cov_sem, output_multilevel, list(n_outcomes))
-        # Calculate ICCs
-        ICCs <- Map(calc_ICCs_sem, output_multilevel, list(n_outcomes))
-        
-    } else {
-        # Convert to large format
-        list_long_data <- Map(long_data, y1, y2)
-        # Fit model
-        output_multilevel <- Map(lme_function, list_long_data)
-        # Extract fixed effects
-        fixed_eff <- Map(fixed.effects, output_multilevel)
-        # Extract variance-covariance matrix
-        var_cov <-  Map(vcov, output_multilevel)
-        # ICCs
-        ICCs <- Map(ICCs_nlme, output_multilevel, list(n_outcomes))
-    }
     
     print("Data generation done!")
     #return(output_multilevel)
-    return(list(estimations = fixed_eff, #Vector with unstd. and std intercepts and beta1
-                Sigma = var_cov, #Matrix
-                ICCs = ICCs, #List with matrices and a vector containing the ICCs
-                seeds = seeds)) #Vector with seeds
+    return(list(
+        #List with unstd. and std intercepts and beta1
+        estimations = fixed_eff,
+        #List with matrices
+        Sigma = var_cov,
+        #List with matrices and a vector containing the ICCs
+        ICCs = ICCs,
+        #Vector with seeds
+        seeds = seeds
+    )) 
 }
 
 
 # Version 2---------------------------------------------------------------------
-# gen_multiv_data2 <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, intersubj_between_outICC, 
+# gen_multiv_data2 <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, intersubj_between_outICC,
 #                             intrasubj_between_outICC, n_outcomes, seed){
-#     
+#
 #     # Matrix with intersubject intraclass correlation coefficients
 #     intersubj_iccs <- matrix(NA, n_outcomes, n_outcomes)
 #     diag_endpoint_icc <- c(out_specific_ICCs, out_specific_ICCs) #rho_0 of the two outcomes
@@ -156,7 +190,7 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #     y_names <- c("y1", "y2")
 #     colnames(intersubj_iccs) <- y_names
 #     rownames(intersubj_iccs) <- y_names
-#     
+#
 #     # Matrix with intrasubject between-endpoints intraclass correlation coefficients
 #     intrasubj_icc <- matrix(NA, n_outcomes, n_outcomes)
 #     intrasubj_icc <- diag(1, n_outcomes)
@@ -174,18 +208,18 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #     colnames(intrasubj_icc) <- y_names
 #     rownames(intrasubj_icc) <- y_names
 #     var_y <- rep(1, n_outcomes) # Marginal variance=total variance
-#     
+#
 #     # Objects to save results
 #     output_multilevel <- vector(mode = "list", length = ndatasets)
 #     data_list <- vector(mode = "list", length = ndatasets)
 #     seeds <- vector(mode = "numeric", length = ndatasets)
-#     
+#
 #     ## Treatment condition
 #     cluster <- rep(1:n2, each = n1)
 #     id_subj <- seq(1:(n1 * n2))
 #     condition <- rep(c(0, 1), each = n1 * n2 / 2)
-#     
-#     ## Covariance matrices specification 
+#
+#     ## Covariance matrices specification
 #     #Sigma e
 #     sigma_e <- diag(1 - diag(intersubj_iccs) * var_y)
 #     i <- 0
@@ -198,7 +232,7 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #             }
 #         }
 #     }
-#     
+#
 #     ## Sigma u0
 #     sigma_u0 <- diag(diag(intersubj_iccs) * var_y)
 #     i <- 0
@@ -213,32 +247,32 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #     }
 #     sigma_e <- calibration_nonpos_def(sigma_e) # to avoid non-positive definite covariance matrix
 #     sigma_u0 <- calibration_nonpos_def(sigma_u0) # to avoid non-positive definite covariance matrix
-#     
-#     
+#
+#
 #     # Variance-covariance matrix
 #     var_cov_matrix <- var_cov(n2 = n2, n1 = n1, Sigma_e = sigma_e, Sigma_u = sigma_u0)
 #     # var_cov_matrix <- calibration_nonpos_def(var_cov_matrix) # to avoid non-positive definite covariance matrix
 #     print("Variance-covariance matrix of treatment effects (betas):")
 #     print(var_cov_matrix)
-#     
+#
 #     # Generate bivariate normal samples of treatment effects
 #     # Generate new seed in case of singular convergence
 #     set.seed(seed)  # for reproducibility
 #     sampled_effects <- MASS::mvrnorm(n = 5000, mu = effect_sizes, Sigma = var_cov_matrix)
-#     
+#
 #     print("First samples of treatment effects from bivariate normal distribution:")
 #     print(head(sampled_effects))
-#     
+#
 #     print("Data generation done!")
 #     return(list(estimations = sampled_effects,
 #                 Sigma = var_cov_matrix,
 #                 seeds = seed))
 # }
-# 
+#
 # # Version 3---------------------------------------------------------------------
-# gen_multiv_data3 <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, intersubj_between_outICC, 
+# gen_multiv_data3 <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, intersubj_between_outICC,
 #                              intrasubj_between_outICC, n_outcomes, seed){
-#     
+#
 #     # Matrix with intersubject intraclass correlation coefficients
 #     intersubj_iccs <- matrix(NA, n_outcomes, n_outcomes)
 #     diag_endpoint_icc <- c(out_specific_ICCs, out_specific_ICCs) #rho_0 of the two outcomes
@@ -257,7 +291,7 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #     y_names <- c("y1", "y2")
 #     colnames(intersubj_iccs) <- y_names
 #     rownames(intersubj_iccs) <- y_names
-#     
+#
 #     # Matrix with intrasubject between-endpoints intraclass correlation coefficients
 #     intrasubj_icc <- matrix(NA, n_outcomes, n_outcomes)
 #     intrasubj_icc <- diag(1, n_outcomes)
@@ -275,18 +309,18 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #     colnames(intrasubj_icc) <- y_names
 #     rownames(intrasubj_icc) <- y_names
 #     var_y <- rep(1, n_outcomes) # Marginal variance=total variance
-#     
+#
 #     # Objects to save results
 #     output_multilevel <- vector(mode = "list", length = ndatasets)
 #     data_list <- vector(mode = "list", length = ndatasets)
 #     seeds <- vector(mode = "numeric", length = ndatasets)
-#     
+#
 #     ## Treatment condition
 #     id_cluster <- rep(1:n2, each = n1)
 #     id_subj <- seq(1:(n1 * n2))
 #     condition <- rep(c(0, 1), each = n1 * n2 / 2)
-#     
-#     ## Covariance matrices specification 
+#
+#     ## Covariance matrices specification
 #     #Sigma e
 #     sigma_e <- diag(1 - diag(intersubj_iccs) * var_y)
 #     i <- 0
@@ -299,7 +333,7 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #             }
 #         }
 #     }
-#     
+#
 #     ## Sigma u0
 #     sigma_u0 <- diag(diag(intersubj_iccs) * var_y)
 #     i <- 0
@@ -314,22 +348,22 @@ gen_multiv_data <- function(ndatasets, n1, n2, effect_sizes, out_specific_ICCs, 
 #     }
 #     sigma_e <- calibration_nonpos_def(sigma_e) # to avoid non-positive definite covariance matrix
 #     sigma_u0 <- calibration_nonpos_def(sigma_u0) # to avoid non-positive definite covariance matrix
-#     
-#     
+#
+#
 #     # Variance-covariance matrix
 #     var_cov_matrix <- var_cov2(n2 = n2, n1 = n1, Sigma_e = sigma_e, Sigma_u = sigma_u0, z_bar = 0.5)
 #     # var_cov_matrix <- calibration_nonpos_def(var_cov_matrix) # to avoid non-positive definite covariance matrix
 #     print("Variance-covariance matrix of treatment effects (betas):")
 #     print(var_cov_matrix)
-#     
+#
 #     # Generate bivariate normal samples of treatment effects
 #     # Generate new seed in case of singular convergence
 #     set.seed(seed)  # for reproducibility
 #     sampled_effects <- MASS::mvrnorm(n = 5000, mu = effect_sizes, Sigma = var_cov_matrix)
-#     
+#
 #     print("First samples of treatment effects from bivariate normal distribution:")
 #     print(head(sampled_effects))
-#     
+#
 #     print("Data generation done!")
 #     return(list(estimations = sampled_effects,
 #                 Sigma = var_cov_matrix,

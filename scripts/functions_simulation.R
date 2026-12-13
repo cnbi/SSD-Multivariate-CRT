@@ -255,8 +255,8 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
         }
         # create final data frame
         new_matrix <- as.data.frame(cbind(design_matrix, new_matrix))
-        colnames(new_matrix) <- c(names(design_matrix), "median.BF14",
-                                  "mean.PMP2.H1", "mean.PMP3.H1", "mean.PMP1",
+        colnames(new_matrix) <- c(names(design_matrix), "median.BF12",
+                                  "median.BF13", "median.BF14", "mean.PMP1",
                                   "median.BF21", "median.BF2c", "mean.PMP2",
                                   "median.BF31", "median.BF3c", "mean.PMP3",
                                   "median.BF41", "mean.PMP4", "eta.PMP1",

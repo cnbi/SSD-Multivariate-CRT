@@ -42,17 +42,17 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
     # Hypotheses
     if (test == "intersection-union") {
         H1 <- "Outcome1>0 & Outcome2>0"
-        H2 <- "Outcome1>0 & Outcome2<0"
-        H3 <- "Outcome1<0 & Outcome2>0"
-        H4 <- "Outcome1<0 & Outcome2<0"
+        H2 <- "Outcome1>0 & Outcome2≤0"
+        H3 <- "Outcome1≤0 & Outcome2>0"
+        H4 <- "Outcome1≤0 & Outcome2≤0"
         effect_sizesH2 <- effect_sizes * c(1, -1)
         effect_sizesH3 <- effect_sizes * c(-1, 1)
         effect_sizesH4 <- effect_sizes * c(-1, -1)
     } else if (test == "omnibus") {
         H1 <- "Outcome1>0 & Outcome2>0"
-        H2 <- "Outcome1>0 & Outcome2<0"
-        H3 <- "Outcome1<0 & Outcome2>0"
-        H4 <- "Outcome1<0 & Outcome2<0"
+        H2 <- "Outcome1>0 & Outcome2≤0"
+        H3 <- "Outcome1≤0 & Outcome2>0"
+        H4 <- "Outcome1≤0 & Outcome2≤0"
         effect_sizesH2 <- effect_sizes * c(1, -1)
         effect_sizesH3 <- effect_sizes * c(-1, 1)
         effect_sizesH4 <- effect_sizes * c(-1, -1)
@@ -83,7 +83,7 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
     
     # Staring values
     n_outcomes <- length(effect_sizes)
-    # b <- 1
+    b <- 1
     previous_high <- 0
     previous_eta <- 0
     current_eta <- 0
@@ -107,7 +107,30 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
     
     seed <- ifelse(missing(master.seed), 225, master.seed)
     
+    scenario_info <- list(
+        "intersection-union" = list(
+            H1 = list(ind = c(1, 5, 6, 10, 13), cols = c("BF.1u", "BF.12", "BF.13", "BF.1c", "PMP.1c")),
+            H2 = list(ind = c(2, 7, 11, 14),    cols = c("BF.2u", "BF.21", "BF.2c", "PMP.2c")),
+            H3 = list(ind = c(3, 8, 12, 15),    cols = c("BF.3u", "BF.31", "BF.3c", "PMP.3c")),
+            H4 = list(ind = c(4, 9, 16),        cols = c("BF.4u", "BF.41", "PMP.c"))
+        ),
+        "homogeneity" = list(
+            H1 = list(ind = c(1, 3, 2, 4, 5), cols = c("BF.1u", "BF.1c", "BF.cu", "BF.c1", "PMP.1")),
+            H2 = list(ind = c(1, 3, 2, 4, 5), cols = c("BF.2u", "BF.2c", "BF.cu", "BF.c2", "PMP.2"))
+        ),
+        "omnibus" = list(
+            H1 = list(ind = c(1, 5, 11, 12, 13), cols = c("BF.1u", "BF.1c", "PMP.1", "PMP.2", "PMP.3")),
+            H2 = list(ind = c(2, 6, 11, 12, 13), cols = c("BF.2u", "BF.2c", "PMP.1", "PMP.2", "PMP.3")),
+            H3 = list(ind = c(3, 7, 11, 12, 13), cols = c("BF.3u", "BF.3c", "PMP.1", "PMP.2", "PMP.3")),
+            H4 = list(ind = c(4, 8, 9, 10, 11, 12, 13),
+                      cols = c("BF.4u", "BF.41", "BF.42", "BF.43", "PMP.1", "PMP.2", "PMP.3"))
+        )
+    )
     
+    specifications <- scenario_info[[test]]
+    
+    if (test != "homogeneity") {
+        hypotheses <- paste0(H1, ";", H2, ";", H3)}
     
     while (!ultimate_sample_sizes) {
         # IU--------------------
@@ -115,34 +138,17 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
             # If H1 is true -------------------------------------------------
             ## Data generation-----------------
             
-            data_H1 <- do.call(gen_multiv_data, list(ndatasets, n1, n2, effect_sizes,
-                                                     out_specific_ICCs,
-                                                     intersubj_between_outICC,
-                                                     intrasubj_between_outICC,
-                                                     n_outcomes, master.seed, nlme_package))
-            
-            ## Effective sample size-----------
-            effective_nH1 <- Map(effective_sample, list(n1), list(n2), data_H1$ICCs, list(n_outcomes))
-            effective_nH1 <- Map(min, effective_nH1)
-            
-            ## Bayes factor and PMPs-----------
-            output_BF_H1 <- Map(BF_multiv, data_H1$estimations, data_H1$Sigma, effective_nH1, list(paste0(H1, ";", H2, ";", H3)), list(Bayes_pack), list(test))
-            
-            ## Extract results-----------------
-            results_H1[, 1] <- unlist(lapply(output_BF_H1, extract_res, 1)) # Bayes factor H1vsHu
-            results_H1[, 2] <- unlist(lapply(output_BF_H1, extract_res, 5)) # Bayes factor H1vsH2
-            results_H1[, 3] <- unlist(lapply(output_BF_H1, extract_res, 6)) # Bayes factor H1vsH3
-            results_H1[, 4] <- unlist(lapply(output_BF_H1, extract_res, 10)) # Bayes factor H1vsHc
-            results_H1[, 5] <- unlist(lapply(output_BF_H1, extract_res, 13)) # PMP H1vsHc
-            colnames(results_H1) <- c("BF.1u", "BF.12", "BF.13", "BF.1c", "PMP.1c")
+            results_H1 <- data_and_bf(effect_sizes, specifications$H1, hypotheses)
             
             ## Proportion-----------------------
             prop_PMP1 <- length(which(results_H1[, "PMP.1c"] > pmp_thresh)) / ndatasets
             message("empirical eta H1: ", prop_PMP1)
             message("n2: ", n2)
             message("n1: ", n1)
+            
             ## Evaluation of power criteria-----
             condition_met_H1 <- ifelse(prop_PMP1 > eta, TRUE, FALSE)
+            
             ## Increases sample size if condition is not met
             updated_sample <- binary_search(condition_met = condition_met_H1, 
                                             test = test, fixed = fixed,
@@ -161,25 +167,7 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
             
             # If H2 is true-----------
             ## Data generation ----------
-            data_H2 <- do.call(gen_multiv_data, list(ndatasets, n1, n2, effect_sizesH2, 
-                                                     out_specific_ICCs, 
-                                                     intersubj_between_outICC, 
-                                                     intrasubj_between_outICC,
-                                                     n_outcomes, master.seed, nlme_package))
-            
-            ## Effective sample size-----------
-            effective_nH2 <- Map(effective_sample, list(n1), list(n2), data_H2$ICCs, list(n_outcomes))
-            effective_nH2 <- Map(min, effective_nH2)
-            
-            ## Bayes factors and PMPs------------
-            output_BF_H2 <- Map(BF_multiv, data_H2$estimations, data_H2$Sigma, effective_nH2, list(paste0(H1, ";", H2, ";", H3)), list(Bayes_pack), list(test))
-            
-            ## Extract results ------------------
-            results_H2[, 1] <- unlist(lapply(output_BF_H2, extract_res, 2)) # Bayes factor H2vsHu
-            results_H2[, 2] <- unlist(lapply(output_BF_H2, extract_res, 7)) # Bayes factor H2vsH1
-            results_H2[, 3] <- unlist(lapply(output_BF_H2, extract_res, 11)) # Bayes factor H2vsHc
-            results_H2[, 4] <- unlist(lapply(output_BF_H2, extract_res, 14)) # PMP H2vsHc
-            colnames(results_H2) <- c("BF.2u", "BF.21", "BF.2c", "PMP.2c")
+            data_H2 <- data_and_bf(effect_sizes, specifications$H2, hypotheses)
             
             ## Proportion------------------------
             prop_PMP2 <- length(which(results_H2[, "PMP.2c"] > pmp_thresh)) / ndatasets
@@ -204,24 +192,8 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
             
             # If H3 is true-----------
             ## Data generation------------------
-            data_H3 <- do.call(gen_multiv_data, list(ndatasets, n1, n2, effect_sizesH3, 
-                                                     out_specific_ICCs, 
-                                                     intersubj_between_outICC, 
-                                                     intrasubj_between_outICC,
-                                                     n_outcomes, master.seed,
-                                                     nlme_package))
-            ## Effective sample size-------------
-            effective_nH3 <- Map(effective_sample, list(n1), list(n2), data_H3$ICCs, list(n_outcomes))
-            effective_nH3 <- Map(min, effective_nH3)
-            ## Bayes factors and PMPs-----------
-            output_BF_H3 <- Map(BF_multiv, data_H3$estimations, data_H3$Sigma, effective_nH3, list(paste0(H1, ";", H2, ";", H3)), list(Bayes_pack), list(test))
+            data_H3 <- data_and_bf(effect_sizes, specifications$H3, hypotheses)
             
-            ## Extract results------------------
-            results_H3[, 1] <- unlist(lapply(output_BF_H3, extract_res, 3)) # Bayes factor H3vsHu
-            results_H3[, 2] <- unlist(lapply(output_BF_H3, extract_res, 8)) # Bayes factor H3vsH1
-            results_H3[, 3] <- unlist(lapply(output_BF_H3, extract_res, 12)) # Bayes factor H3vsHc
-            results_H3[, 4] <- unlist(lapply(output_BF_H3, extract_res, 15)) # PMP H3vsHc
-            colnames(results_H3) <- c("BF.3u", "BF.31", "BF.3c", "PMP.3c")
             ## Proportion-------------------------
             prop_PMP3 <- length(which(results_H3[, "PMP.3c"] > pmp_thresh)) / ndatasets
             message("empirical eta H3: ", prop_PMP3)
@@ -246,25 +218,7 @@ SSD_mult_CRT <- function(test, effect_sizes, n1 = 15, n2 = 30, ndatasets = 1000,
             
             # If H4 is true------------------------------
             ## Data generation---------------------------
-            data_H4 <- do.call(gen_multiv_data, list(ndatasets, n1, n2, effect_sizesH4, 
-                                                     out_specific_ICCs, 
-                                                     intersubj_between_outICC, 
-                                                     intrasubj_between_outICC,
-                                                     n_outcomes, master.seed,
-                                                     nlme_package))
-            
-            ##Effective sample size---------------------
-            effective_nH4 <- Map(effective_sample, list(n1), list(n2), data_H4$ICCs, list(n_outcomes))
-            effective_nH4 <- Map(min, effective_nH4)
-            
-            ## Bayes factors and PMPs--------------------
-            output_BF_H4 <- Map(BF_multiv, data_H4$estimations, data_H4$Sigma, effective_nH4, list(paste0(H1, ";", H2, ";", H3)), list(Bayes_pack), list(test))
-            
-            ## Extract results --------------------------
-            results_H4[, 1] <- unlist(lapply(output_BF_H4, extract_res, 4)) # Bayes factor H4vsHu
-            results_H4[, 2] <- unlist(lapply(output_BF_H4, extract_res, 9)) # Bayes factor H4vsH1
-            results_H4[, 3] <- unlist(lapply(output_BF_H4, extract_res, 16)) # PMP Hc
-            colnames(results_H4) <- c("BF.4u", "BF.41", "PMP.c")
+            data_H4 <- data_and_bf(effect_sizes, specifications$H4, hypotheses)
             
             ## Proportion--------------------------------
             prop_PMP4 <- length(which(results_H4[, "PMP.c"] > pmp_thresh)) / ndatasets
