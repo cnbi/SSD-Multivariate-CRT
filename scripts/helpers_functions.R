@@ -519,7 +519,7 @@ final_binary_search <- function(condition_met,
                 if (low + n2 == high * 2) {
                     low <- n2                         #lower bound
                     if (previous_high > 0) {
-                        high <- previous_high
+                        high <- previous_high + 2
                     } else {
                         high <- max                       #higher bound
                     }
@@ -755,7 +755,8 @@ data_and_bf <- function(effects,
                         master.seed,
                         nlme_package,
                         Bayes_pack,
-                        test) {
+                        test,
+                        two_hyp = FALSE) {
     data_set <- gen_multiv_data(
         ndatasets = ndatasets,
         n1 = n1,
@@ -775,6 +776,7 @@ data_and_bf <- function(effects,
         dimnames = list(NULL, scenario_info$cols)
     )
     
+    
     for (i in seq(ndatasets)) {
         effective_n <-  min(effective_sample(n1, n2, data_set$ICCs[[i]], n_outcomes))
         output_BF <- BF_multiv(
@@ -783,10 +785,13 @@ data_and_bf <- function(effects,
             effective_n,
             hypotheses,
             Bayes_pack,
-            test
+            test,
+            two_hyp = two_hyp
         )
+        
         results[i, ] <- vapply(scenario_info$ind, function(m)
             extract_res(output_BF, m), numeric(1))
+        
     }
-    
+    return(results)
 }

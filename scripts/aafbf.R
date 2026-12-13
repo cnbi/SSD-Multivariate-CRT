@@ -16,7 +16,6 @@ calc_aafbf <- function(type, estimates, sigma, b, n_eff, outcome_type) {
         comp2 <- .5
         
         # Fit
-        browser()
         fit2 <- pnorm(0, mean = estimates[1], sd = sqrt(sigma[[1]]))
         fit1 <- 1 - fit2
         
@@ -65,7 +64,8 @@ calc_aafbf <- function(type, estimates, sigma, b, n_eff, outcome_type) {
 # estimates: Vector numeric with the estimates
 # sigma: Matrix with the variances and covariances
 
-BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, difference){
+BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, difference,
+                      two_hyp = FALSE){
     #name_parameters <- unique(stringr::str_extract_all(hypotheses, "\\b[[:alnum:]_]+\\b")[[1]])
     name_parameters <- c("Outcome1", "Outcome2")
     estimates <- estimates[name_parameters]
@@ -85,8 +85,11 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
             Bf1c <- Bf$fit$BF.c[1]
             PMP1c <- Bf$fit$PMPc[1]
             
-            
-            if (test == "intersection-union") {
+            if (two_hyp == TRUE) {
+                # Tested hypothesis ("1") vs. its complement ("c")
+                Bfc1 <- 1 / Bf1c
+                PMPc <- 1 - PMP1c
+            } else if (test == "intersection-union") {
                 Bfcu <- Bf$fit$Fit[5] / Bf$fit$Com[5] 
                 Bfc1 <- 1/Bf$fit$BF.c[1] # 1/BF1c
                 PMPc <- Bf$fit$PMPc[5]
@@ -125,8 +128,9 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
             }
             
         }
-        if (test == "intersection-union") {
-            print("Bayes factor function loop")
+        if (two_hyp) {
+            good_result <- !any(is.na(c(Bf1u, Bf1c, Bfc1)))
+        } else if (test == "intersection-union") {
             if (any(is.na(c(Bf12, Bf13, Bf1c, Bf21, Bf31, Bfc1)))) {
                 good_result <- FALSE
             } else if (any(is.nan(c(Bf12, Bf13, Bf1c, Bf21, Bf31, Bfc1)))) {
@@ -160,7 +164,10 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
         }
     }
     
-    if (test == "intersection-union") {
+    if (two_hyp) {
+        results <- list(BF.1u = Bf1u, BF.1c = Bf1c, BF.c1 = Bfc1,
+                        PMP.1 = PMP1c, PMP.c = PMPc)
+    } else if (test == "intersection-union") {
         results <- list(BF.1u = Bf1u, BF.2u = Bf2u, BF.3u = Bf3u,  BF.cu = Bfcu,
                         BF.12 = Bf12, BF.13 = Bf13, 
                         BF.21 = Bf21, BF.31 = Bf31, BF.c1 = Bfc1,

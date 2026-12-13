@@ -4,7 +4,7 @@
 # simulation function for second project
 # name_results: characters. Name which will be use fo saving results
 # name_times: characters. Name which will be use fo saving time results
-run_simulation <- function(Row, name_results, name_times, design_matrix, results_folder){
+run_simulation <- function(Row, name_results, name_times, design_matrix, results_folder, two_hyp = FALSE){
     # Start time
     start_time <- Sys.time()
     
@@ -13,15 +13,17 @@ run_simulation <- function(Row, name_results, name_times, design_matrix, results
                                 effect_sizes = c(design_matrix[Row, "eff_size1"], design_matrix[Row, "eff_size2"]), 
                                 n1 = design_matrix[Row, "n1"],
                                 n2 = design_matrix[Row, "n2"], 
-                                ndatasets = 500,
-                                out_specific_ICC = c(design_matrix[Row, "out_specific_ICC"], 0.1), 
+                                ndatasets = 1000,
+                                out_specific_ICCs = c(design_matrix[Row, "out_specific_ICC"], 0.1), 
                                 intersubj_between_outICC = design_matrix[Row, "intersubj_between_outICC"], 
                                 intrasubj_between_outICC = design_matrix[Row, "intrasubj_between_outICC"],
-                                pmp_thresh = design_matrix[Row, "pmp_thresh"], eta = design_matrix[Row, "eta"], 
+                                bf_thresh = design_matrix[Row, "bf_thresh"], eta = design_matrix[Row, "eta"], 
                                 fixed = as.character(design_matrix[Row, "fixed"]), max = 500, 
                                 Bayes_pack = as.character(design_matrix[Row, "Bayes_pack"]),
                                 master.seed = design_matrix[Row, "seed"],
-                                difference = design_matrix[Row, "delta"]) # This is only for homogeneity
+                                difference = design_matrix[Row, "delta"],
+                                min = 6, nlme_package = FALSE, density = FALSE, # This is only for homogeneity
+                                two_hyp = two_hyp)
     
     # Save results
     end_time <- Sys.time()
@@ -127,7 +129,7 @@ simulation_parallelised <- function(design_matrix, folder, nclusters, parall,
 
 # Collect results in a matrix---------------------------------------------
 collect_results <- function(design_matrix, results_folder, finding, name_results, test,
-                            file_name, rows, save) {
+                            file_name, rows, two_hyp = FALSE) {
     if (missing(rows)) {
         rows <- seq(nrow(design_matrix))
     }
@@ -137,7 +139,33 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
         results_name <- ifelse(missing(name_results), "/ResultsN1Row", paste0("/", name_results))
     }
     
-    if (test == "omnibus") {
+    if (two_hyp == TRUE) {
+        # Two-hypothesis set: tested hypothesis ("1": H1 in the IUT, H4 in the omnibus
+        # test) vs. its complement ("c"). One block of 4 summaries per true scenario.
+        scenarios <- c("H1", "H2", "H3", "H4")
+        summaries <- c("median.BF1c", "median.BFc1", "mean.PMP1", "eta")
+        new_matrix <- matrix(NA, ncol = length(scenarios) * length(summaries) + 2,
+                             nrow = nrow(design_matrix))
+        for (row_design in rows) {
+            stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
+            row_values <- c()
+            for (s in scenarios) {
+                res_s <- stored_result$data[[paste0("results_", s)]]
+                row_values <- c(row_values,
+                                median(res_s[, "BF.1c"]),
+                                median(res_s[, "BF.c1"]),
+                                mean(res_s[, "PMP.1"]),
+                                unname(stored_result$Empirical.prob[s]))
+            }
+            new_matrix[row_design, ] <- c(row_values, stored_result$n2, stored_result$n1)
+        }
+        new_matrix <- as.data.frame(cbind(design_matrix, new_matrix))
+        colnames(new_matrix) <- c(names(design_matrix),
+                                  paste0(rep(summaries, times = length(scenarios)), ".",
+                                         rep(scenarios, each = length(summaries))),
+                                  "n2.final", "n1.final")
+        
+    } else if (test == "omnibus") {
         new_matrix <- matrix(NA, ncol = 28, nrow = nrow(design_matrix))
         # extract results
         for (row_design in rows) {
@@ -196,6 +224,7 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
         
     } else if (test == "homogeneity") {
         new_matrix <- matrix(NA, nrow = nrow(design_matrix), ncol = 10)
+
         # Extract results
         for (row_design in rows) {
             stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
@@ -228,6 +257,7 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
             stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
             n2 <- stored_result$n2
             n1 <- stored_result$n1
+            browser()
             median.BF12 <- median(stored_result$data$results_H1[, "BF.12"])
             median.BF13 <- median(stored_result$data$results_H1[, "BF.13"])
             median.BF14 <- median(stored_result$data$results_H1[, "BF.1c"])
@@ -255,8 +285,8 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
         }
         # create final data frame
         new_matrix <- as.data.frame(cbind(design_matrix, new_matrix))
-        colnames(new_matrix) <- c(names(design_matrix), "median.BF12",
-                                  "median.BF13", "median.BF14", "mean.PMP1",
+        colnames(new_matrix) <- c(names(design_matrix), "median.BF14",
+                                  "mean.PMP2.H1", "mean.PMP3.H1", "mean.PMP1",
                                   "median.BF21", "median.BF2c", "mean.PMP2",
                                   "median.BF31", "median.BF3c", "mean.PMP3",
                                   "median.BF41", "mean.PMP4", "eta.PMP1",
@@ -266,10 +296,7 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
     }
     
     # save results and return
-    if (save == TRUE) {
-        saveRDS(new_matrix, file = file.path(results_folder, paste0(file_name, ".RDS")))
-    }
-    
+    saveRDS(new_matrix, file = file.path(results_folder, paste0(file_name, ".RDS")))
     return(new_matrix)
 }
 
@@ -339,148 +366,40 @@ missing_rows <- function(folder_path,
     print(difference)
 }
 
-# Collect results for plots ==========================
 
-collect_results_pl <- function(design_matrix, results_folder, finding, name_results, test,
-                            file_name, rows, save, ndatasets) {
-    if (missing(rows)) {
-        rows <- seq(nrow(design_matrix))
-    }
-    if (finding == "N2") {
-        results_name <- ifelse(missing(name_results), "/ResultsN2Row", paste0("/", name_results))
-    } else if (finding == "N1") {
-        results_name <- ifelse(missing(name_results), "/ResultsN1Row", paste0("/", name_results))
-    }
+# Simulation power
+run_power <- function(Row, name_results, name_times, design_matrix, results_folder){
+    # Start time
+    start_time <- Sys.time()
     
-    if (test == "omnibus") {
-        new_matrix <- matrix(NA, ncol = 16, nrow = (nrow(design_matrix)*ndatasets))
-        # extract results
-        for (row_design in rows) {
-            stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
-            n2 <- stored_result$n2
-            n1 <- stored_result$n1
-            BF1u <- stored_result$data$results_H1[, "BF.1u"]
-            PMP1.H1 <- stored_result$data$results_H1[, "PMP.1"]
-            BF2u <- stored_result$data$results_H2[, "BF.2u"]
-            PMP2.H2 <- stored_result$data$results_H2[, "PMP.2"]
-            BF3u <- stored_result$data$results_H3[, "BF.3u"]
-            PMP3.H3 <- stored_result$data$results_H3[, "PMP.3"]
-            BF4u <- stored_result$data$results_H4[, "BF.4u"]
-            # combined.PMP.H1 <- mean(stored_result$Combined.PMP.H1)
-            # combined.PMP.H2 <- mean(stored_result$Combined.PMP.H2)
-            # combined.PMP.H3 <- mean(stored_result$Combined.PMP.H3)
-            PMP.H4 <- stored_result$PMP.H4
-            
-            new_data <- cbind(BF1u, PMP1.H1, BF2u,
-                              PMP2.H2, BF3u, PMP3.H3,
-                              BF4u, PMP.H4,
-                              n1, n2)
-            new_matrix[(1 + (ndatasets*(row_design - 1))):(ndatasets*row_design), 7:16] <- new_data
-        }
-        # create final data frame
-        new_design_matrix <- design_matrix[, c("eff_size1",  "eff_size2", 
-                                               "out_specific_ICC", "intersubj_between_outICC",
-                                               "intrasubj_between_outICC", "pmp_thresh")]
-        
-        new_matrix[, 1:6] <- new_design_matrix %>% slice(rep(1:n(), each = ndatasets)) %>% 
-            as.matrix()
-        colnames(new_matrix) <- c("eff_size1",  "eff_size2", 
-                                  "out_specific_ICC", "intersubj_between_outICC",
-                                  "intrasubj_between_outICC", "pmp_thresh",
-                                  "BF.1u", "PMP.1",
-                                  "BF.2u", 
-                                  "PMP.2", "BF.3u", "PMP.3", 
-                                  "BF.4u", "PMP.4", "n1.final", "n2.final")
-        new_matrix <- as.data.frame(new_matrix) %>% 
-            pivot_longer(
-                cols = c( "BF.1u", "PMP.1", "BF.2u", "PMP.2", "BF.3u", "PMP.3", 
-                          "BF.4u", "PMP.4"),
-                names_to = c(".value", "hypothesis"), 
-                names_pattern = "(BF|PMP)\\.(\\d)"
-            )
-        
-    } else if (test == "homogeneity") {
-        new_matrix <- matrix(NA, nrow = nrow(design_matrix)*ndatasets, ncol = 13)
-        # Extract results
-        for (row_design in rows) {
-            stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
-            n2 <- stored_result$n2
-            n1 <- stored_result$n1
-            BF1c <- stored_result$data$results_H1[, "BF.1c"]
-            BFc1 <- stored_result$data$results_H2[, "BF.2c"]
-            PMP1 <- stored_result$data$results_H1[, "PMP.1"]
-            PMP2 <- stored_result$data$results_H2[, "PMP.2"]
-            new_data <- cbind(BF1c, BFc1,
-                          PMP1, PMP2,
-                          n1, n2)
-            new_matrix[(1 + (ndatasets * (row_design - 1))):(ndatasets*row_design), 8:13] <- new_data
-        }
-        
-        # create final data frame
-        new_design_matrix <- design_matrix[, c("eff_size1",  "eff_size2", 
-                                               "out_specific_ICC", "intersubj_between_outICC",
-                                               "intrasubj_between_outICC", "pmp_thresh",
-                                               "delta")]
-        new_matrix[, 1:7] <- new_design_matrix %>% slice(rep(1:n(), each = ndatasets)) %>% as.matrix()
-        colnames(new_matrix) <- c("eff_size1",  "eff_size2", 
-                                   "out_specific_ICC", "intersubj_between_outICC",
-                                   "intrasubj_between_outICC", "pmp_thresh",
-                                   "delta", "BF1", "BF2",
-                                          "PMP1", "PMP2", "n1.final", "n2.final")
-        
-        new_matrix <- as.data.frame(new_matrix) %>% 
-            pivot_longer(
-                cols = c("BF1", "BF2", "PMP1", "PMP2"),
-                names_to = c(".value", "hypothesis"), 
-                names_pattern = "(BF|PMP)(\\d)"
-            )
-        
-    } else if (test == "intersection-union") {
-        new_matrix <- matrix(NA, ncol = 16, nrow = nrow(design_matrix)*ndatasets)
-        # extract results
-        for (row_design in rows) {
-            stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
-            n2 <- stored_result$n2
-            n1 <- stored_result$n1
-            BF1u <- stored_result$data$results_H1[, "BF.1u"]
-            PMP1.H1 <- stored_result$data$results_H1[, "PMP.1c"]
-            BF2u <- stored_result$data$results_H2[, "BF.2u"]
-            PMP2.H2 <- stored_result$data$results_H2[, "PMP.2c"]
-            BF3u <- stored_result$data$results_H3[, "BF.3u"]
-            PMP3.H3 <- stored_result$data$results_H3[, "PMP.3c"]
-            BF4u <- stored_result$data$results_H4[, "BF.4u"]
-            PMP.H4 <- stored_result$data$results_H4[, "PMP.c"]
-            new_matrix[(1 + (ndatasets*(row_design - 1))):(ndatasets*row_design), 7:16] <- cbind(BF1u, PMP1.H1, BF2u,
-                                                                                             PMP2.H2, BF3u, PMP3.H3,
-                                                                                             BF4u, PMP.H4,
-                                                                                             n1, n2)
-        }
-        # create final data frame
-        new_design_matrix <- design_matrix[, c("eff_size1",  "eff_size2", 
-                                               "out_specific_ICC", "intersubj_between_outICC",
-                                               "intrasubj_between_outICC", "pmp_thresh")]
-        new_matrix[, 1:6] <- new_design_matrix %>% slice(rep(1:n(), each = ndatasets)) %>% 
-            as.matrix()
-        colnames(new_matrix) <- c("eff_size1",  "eff_size2", 
-                                  "out_specific_ICC", "intersubj_between_outICC",
-                                  "intrasubj_between_outICC", "pmp_thresh",
-                                  "BF.1u", "PMP.1",
-                                  "BF.2u", 
-                                  "PMP.2", "BF.3u", "PMP.3", 
-                                  "BF.4u", "PMP.4", "n1.final", "n2.final")
-        new_matrix <- as.data.frame(new_matrix) %>% 
-            pivot_longer(
-                cols = c( "BF.1u", "PMP.1", "BF.2u", "PMP.2", "BF.3u", "PMP.3", 
-                          "BF.4u", "PMP.4"),
-                names_to = c(".value", "hypothesis"), 
-                names_pattern = "(BF|PMP)\\.(\\d)"
-            )
-    }
+    # Actual simulation
+    ssd_results <- power_mult_CRT(test = design_matrix[Row, "test"], 
+                                effect_sizes = c(design_matrix[Row, "eff_size1"], design_matrix[Row, "eff_size2"]), 
+                                n1 = design_matrix[Row, "n1"],
+                                n2 = 8, 
+                                ndatasets = 1000,
+                                out_specific_ICC = c(design_matrix[Row, "out_specific_ICC"], 0.1), 
+                                intersubj_between_outICC = design_matrix[Row, "intersubj_between_outICC"], 
+                                intrasubj_between_outICC = design_matrix[Row, "intrasubj_between_outICC"],
+                                pmp_thresh = design_matrix[Row, "pmp_thresh"], eta = design_matrix[Row, "eta"], 
+                                fixed = as.character(design_matrix[Row, "fixed"]), max = 500, 
+                                Bayes_pack = as.character(design_matrix[Row, "Bayes_pack"]),
+                                master.seed = design_matrix[Row, "seed"],
+                                difference = design_matrix[Row, "delta"],
+                                min = 6, nlme_package = FALSE, density = FALSE) # This is only for homogeneity
     
-    # save results and return
-    if (save == TRUE) {
-        saveRDS(new_matrix, file = file.path(results_folder, paste0(file_name, ".RDS")))
-    }
+    # Save results
+    end_time <- Sys.time()
+    file_name <- file.path(results_folder, paste0(name_results, Row, ".RDS"))
+    saveRDS(ssd_results, file = file_name)
     
-    return(new_matrix)
+    # Save running time
+    running_time <- as.numeric(difftime(end_time,start_time, units = "mins"))
+    time_name <- file.path(results_folder, paste0(name_times, Row, ".RDS"))
+    saveRDS(running_time, file = time_name)
+    
+    # Clean
+    rm(ssd_results)
+    gc()
+    return(NULL)
 }
