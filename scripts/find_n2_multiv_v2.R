@@ -250,12 +250,11 @@ SSD_mult_CRT <- function(test,
             hypotheses <- paste0(H1, ";", H2, ";", H3)
         }
     }
-    
-    specifications <- scenario_info[[test]]
 
-    if (test != "homogeneity") {
-        hypotheses <- paste0(H1, ";", H2, ";", H3)
-    }
+
+    # if (test != "homogeneity") {
+    #     hypotheses <- paste0(H1, ";", H2, ";", H3)
+    # }
     
     while (!ultimate_sample_sizes) {
         # IU--------------------
@@ -578,10 +577,10 @@ SSD_mult_CRT <- function(test,
                                    Bayes_pack = Bayes_pack, test = test,
                                    two_hyp = two_hyp)
             
-            
+            browser()
             ## Proportion-----------------------
             prop_BF1c_H1 <- length(which(data_H1[, ifelse(two_hyp, "BF.c1", "BF.1c")] > bf_thresh)) / ndatasets
-            
+            # browser()
             ## Evaluation of power criteria-----
             condition_met_H1 <- ifelse(prop_BF1c_H1 > eta, TRUE, FALSE)
             message("Empirical eta H1: ", prop_BF1c_H1)

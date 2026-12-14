@@ -23,7 +23,12 @@ neg_loglik <- function(theta, n2, Y, X, ID, n1s, outcomes) {
 #
 extract_res <- function(x, number) {
     #results <- ifelse(is.null(x[[number]]), NaN, x[[number]])
-    results <- x[[number]]
+    results <- tryCatch(x[[number]], error = function(e) NULL)
+    # If the result contains NULL
+    if (is.null(results) || length(results) == 0) return(NA_real_)
+    results <- suppressWarnings(as.numeric(results[1]))
+    # If the result contains na
+    if (is.na(results)) return(NA_real_)
     return(results)
 }
 
@@ -769,13 +774,30 @@ data_and_bf <- function(effects,
         master.seed = master.seed,
         nlme_package = nlme_package
     )
+    # if (two_hyp == TRUE) {
+    #     results <- matrix(
+    #         NA,
+    #         nrow = ndatasets,
+    #         ncol = length(scenario_info$ind),
+    #         dimnames = list(NULL, c("BF.1u", "BF.1c", "BF.c1",
+    #                                 "PMP.1", "PMP.c"))
+    #     )
+    # } else {
+    #     results <- matrix(
+    #         NA,
+    #         nrow = ndatasets,
+    #         ncol = length(scenario_info$ind),
+    #         dimnames = list(NULL, scenario_info$cols)
+    #     )
+    #     
+    # }
+   
     results <- matrix(
-        NA,
-        nrow = ndatasets,
-        ncol = length(scenario_info$ind),
-        dimnames = list(NULL, scenario_info$cols)
-    )
-    
+                NA,
+                nrow = ndatasets,
+                ncol = length(scenario_info$ind),
+                dimnames = list(NULL, scenario_info$cols)
+            )
     
     for (i in seq(ndatasets)) {
         effective_n <-  min(effective_sample(n1, n2, data_set$ICCs[[i]], n_outcomes))

@@ -116,9 +116,10 @@ gen_multiv_data <- function(ndatasets,
         
         if (nlme_package == FALSE) {
             output_multilevel <- lavaan::sem(
-                model = list(model),
+                model = model,
                 data = my_data,
-                cluster = "cluster")
+                cluster = "cluster",
+                estimator = "MLR" )
             
             
             #I can use clusterApply for a parallel version

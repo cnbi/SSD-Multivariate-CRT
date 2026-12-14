@@ -70,6 +70,13 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
     name_parameters <- c("Outcome1", "Outcome2")
     estimates <- estimates[name_parameters]
     good_result <- FALSE
+    if (two_hyp == TRUE) {
+        if (test == "omnibus") {
+            hypotheses <- "Outcome1<0 & Outcome2<0"
+        } else if (test == "intersection-union") {
+            hypotheses <- "Outcome1>0 & Outcome2>0"
+        }
+    }
     while (good_result == FALSE) {
         if (pack == "BFpack") {
             # Using BFpack
@@ -84,9 +91,8 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
             Bf1u <- Bf$fit$Fit[1] / Bf$fit$Com[1]
             Bf1c <- Bf$fit$BF.c[1]
             PMP1c <- Bf$fit$PMPc[1]
-            
+            # browser()
             if (two_hyp == TRUE) {
-                # Tested hypothesis ("1") vs. its complement ("c")
                 Bfc1 <- 1 / Bf1c
                 PMPc <- 1 - PMP1c
             } else if (test == "intersection-union") {
@@ -130,6 +136,7 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
         }
         if (two_hyp) {
             good_result <- !any(is.na(c(Bf1u, Bf1c, Bfc1)))
+            
         } else if (test == "intersection-union") {
             if (any(is.na(c(Bf12, Bf13, Bf1c, Bf21, Bf31, Bfc1)))) {
                 good_result <- FALSE

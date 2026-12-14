@@ -148,21 +148,22 @@ treatm_eff_selfefficacy_o <- unname(fix_eff[4])/sqrt(total_var_selfeff_o)
 
 #======================== Sample Size Determination ============================
 # Initial values----
-bf_thres <- 5
-eta <- c(0.8, 0.9)
+bf_thres <- 3
+eta <- c(0.7, 0.8)
 eff_sizes <- c(0.3, 0.2)
 r <- 1
 n1 <- 12 # Average cluster size
-effects <- matrix(NA, ncol = 2, nrow = 16)
+effects <- matrix(NA, ncol = 2, nrow = 12)
 for (i in 1:length(eff_sizes)) {
   effects[r, ] <- c(eff_sizes[i], 0.2)
   r <- r + 1
   
 }
 tests <- c("intersection-union", "omnibus", "homogeneity")
-simulation_grid <- expand.grid(pmp_thres, eta, tests)
+simulation_grid <- expand.grid(bf_thres, eta, tests)
 simulation_grid <- merge(as.data.frame(simulation_grid), as.data.frame(effects), by = NULL)
-names(simulation_grid) <- c("pmp_thres", "eta", "test", "eff_1", "eff_2")
+names(simulation_grid) <- c("bf_thres", "eta", "test", "eff_1", "eff_2")
+simulation_grid <- simulation_grid[1:12, ]
 simulation_grid <- mutate(simulation_grid, seed = as.integer(sample(2^32/2, n())))
 write_parquet(simulation_grid, "sim_application")
 # 1. Intersection-union test and omnibus test
@@ -182,9 +183,9 @@ if (!dir.exists(folder_results)) {
 rho0_selfeff_b <- 0.01
 rho0_selfeff_o <- 0.01
 rho1 <- 0.005
-rho2 <- 0.9
+rho2 <- 0.8
 
-results <- mclapply(1:nrow(simulation_grid), function(Row) {
+results <- mclapply(c(3:6, 9:12), function(Row) {
   
   # Start time
   start_time <- Sys.time()
@@ -193,18 +194,18 @@ results <- mclapply(1:nrow(simulation_grid), function(Row) {
     test = simulation_grid[Row, "test"],
     effect_sizes = c(simulation_grid[Row, "eff_1"],simulation_grid[Row, "eff_2"]),
     n1 = n1,
-    n2 = 16,
-    ndatasets = 500,
+    n2 = 106,
+    ndatasets = 200,
     out_specific_ICCs = c(rho0_selfeff_b, rho0_selfeff_o),
     intersubj_between_outICC = rho1,
     intrasubj_between_outICC = rho2,
-    pmp_thresh = simulation_grid[Row, "bf_thresh"],
+    bf_thresh = simulation_grid[Row, "bf_thres"],
     eta = simulation_grid[Row, "eta"],
     fixed = "n1",
     max = 300,
     master.seed = simulation_grid[Row, "seed"],
     Bayes_pack = "bain", 
-    difference = 0.3, min = 6
+    difference = 0.3, min = 6, two_hyp = TRUE
   )
   
   # Save result
@@ -222,7 +223,7 @@ results <- mclapply(1:nrow(simulation_grid), function(Row) {
   rm(ssd_results)
   gc()
   return(NULL)
-}, mc.cores = 12)
+}, mc.cores = 8)
 
 
 #======================== Sample Size Determination with different ICCs ============================
