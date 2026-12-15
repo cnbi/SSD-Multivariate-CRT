@@ -104,7 +104,7 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         cat("Cluster size: ", object_result$n1, "\n")
         stargazer::stargazer(results_BF, type = "text", summary = FALSE)
         # Print eta
-        cat("\n", paste(c("\u03B7 = ", object_result$eta)), "\n")
+        cat("\n", paste(c("\u03B7 = ", object_result$Desired.prob)), "\n")
         cat("\n")
         # Print PMPs for each hypothesis
         stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
@@ -121,7 +121,7 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         row <- paste(rep("-", nchar(title)), collapse = "")
         cat(row, "\n")
         print_hypotheses(list_hypo)
-        
+        browser()
         # Create dataframe with results
         results_PMP <- data.frame("h" = character(),
                                   "Prop_PMP" = numeric(),
@@ -221,7 +221,7 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         cat("Cluster size: ", object_result$n1, "\n")
         stargazer::stargazer(results_BF, type = "text", summary = FALSE)
         # Print eta
-        cat("\n", paste(c("\u03B7 = ", object_result$eta)), "\n")
+        cat("\n", paste(c("\u03B7 = ", object_result$Desired.prob)), "\n")
         cat("\n")
         stargazer::stargazer(results_PMP, type = "text", summary = FALSE)
         cat("***********************************************************************", "\n")
