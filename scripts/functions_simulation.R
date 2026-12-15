@@ -129,7 +129,7 @@ simulation_parallelised <- function(design_matrix, folder, nclusters, parall,
 
 # Collect results in a matrix---------------------------------------------
 collect_results <- function(design_matrix, results_folder, finding, name_results, test,
-                            file_name, rows, two_hyp = FALSE) {
+                            file_name, rows, two_hyp = FALSE , save = TRUE) {
     if (missing(rows)) {
         rows <- seq(nrow(design_matrix))
     }
@@ -228,20 +228,21 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
         # Extract results
         for (row_design in rows) {
             stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
+            # browser()
             n2 <- stored_result$n2
             n1 <- stored_result$n1
             median.BF1c <- median(stored_result$data$results_H1[, "BF.1c"])
             median.BFc1 <- median(stored_result$data$results_H1[, "BF.c1"])
             mean.PMP1 <- mean(stored_result$data$results_H1[, "PMP.1"])
-            median.BF2c <- median(stored_result$data$results_H2[, "BF.2c"])
-            median.BFc2 <- median(stored_result$data$results_H2[, "BF.c2"])
-            mean.PMP2 <- mean(stored_result$data$results_H2[, "PMP.2"])
-            eta.PMP1 <- stored_result$Proportion.PMP1
-            eta.PMP2 <- stored_result$Proportion.PMP2
+            median.BF2c <- median(stored_result$data$results_H2[, "BF.c1"])
+            median.BFc2 <- median(stored_result$data$results_H2[, "BF.1c"])
+            mean.PMP2 <- mean(1 - stored_result$data$results_H2[, "PMP.1"])
+            eta.BF12 <- stored_result$Empirical.prob$Proportion.BF12
+            eta.BF21 <- stored_result$Empirical.prob$Proportion.BF21
             new_matrix[row_design, ] <- c(median.BF1c, median.BFc1,
                                           mean.PMP1,
                                           median.BF2c, median.BFc2, mean.PMP2,
-                                          eta.PMP1, eta.PMP2,
+                                          eta.BF12, eta.BF21,
                                           n2, n1)
         }
         # create final data frame
@@ -296,7 +297,10 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
     }
     
     # save results and return
-    saveRDS(new_matrix, file = file.path(results_folder, paste0(file_name, ".RDS")))
+    if (save == TRUE) {
+        saveRDS(new_matrix, file = file.path(results_folder, paste0(file_name, ".RDS")))
+    }
+    
     return(new_matrix)
 }
 

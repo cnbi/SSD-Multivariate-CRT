@@ -148,8 +148,8 @@ treatm_eff_selfefficacy_o <- unname(fix_eff[4])/sqrt(total_var_selfeff_o)
 
 #======================== Sample Size Determination ============================
 # Initial values----
-bf_thres <- 3
-eta <- c(0.7, 0.8)
+bf_thres <- 5
+eta <- c(0.8, 0.9)
 eff_sizes <- c(0.3, 0.2)
 r <- 1
 n1 <- 12 # Average cluster size
@@ -183,9 +183,9 @@ if (!dir.exists(folder_results)) {
 rho0_selfeff_b <- 0.01
 rho0_selfeff_o <- 0.01
 rho1 <- 0.005
-rho2 <- 0.8
+rho2 <- 0.9
 
-results <- mclapply(c(3:6, 9:12), function(Row) {
+results <- mclapply(c(5:6,11:12), function(Row) {
   
   # Start time
   start_time <- Sys.time()
@@ -194,8 +194,8 @@ results <- mclapply(c(3:6, 9:12), function(Row) {
     test = simulation_grid[Row, "test"],
     effect_sizes = c(simulation_grid[Row, "eff_1"],simulation_grid[Row, "eff_2"]),
     n1 = n1,
-    n2 = 106,
-    ndatasets = 200,
+    n2 = 50,
+    ndatasets = 500,
     out_specific_ICCs = c(rho0_selfeff_b, rho0_selfeff_o),
     intersubj_between_outICC = rho1,
     intrasubj_between_outICC = rho2,
@@ -205,7 +205,7 @@ results <- mclapply(c(3:6, 9:12), function(Row) {
     max = 300,
     master.seed = simulation_grid[Row, "seed"],
     Bayes_pack = "bain", 
-    difference = 0.3, min = 6, two_hyp = TRUE
+    difference = 0.2, min = 6, two_hyp = FALSE
   )
   
   # Save result
@@ -223,7 +223,7 @@ results <- mclapply(c(3:6, 9:12), function(Row) {
   rm(ssd_results)
   gc()
   return(NULL)
-}, mc.cores = 8)
+}, mc.cores = 4)
 
 
 #======================== Sample Size Determination with different ICCs ============================
@@ -360,17 +360,17 @@ application_omni <- collect_results(design_matrix = simulation_grid,
                                results_folder = folder_results, finding = "N2",
                                name_results = "application", test = "omnibus",
                                file_name = "application_omni", rows = omnibus_index,
-                               save = FALSE)
+                               save = TRUE, two_hyp = TRUE)
 application_homog <- collect_results(design_matrix = simulation_grid,
                                      results_folder = folder_results, finding = "N2",
                                      name_results = "application", test = "homogeneity",
                                      file_name = "application_homog", rows = homogeneity_index,
-                                     save = FALSE)
+                                     save = TRUE)
 application_iu <- collect_results(design_matrix = simulation_grid,
                                   results_folder = folder_results, finding = "N2",
                                   name_results = "application", test = "intersection-union",
                                   file_name = "application_iu", rows = iu_index, 
-                                  save = FALSE)
+                                  save = TRUE, two_hyp = TRUE)
 
 run_again <- missing_rows("application3", name_pattern = "application", check_numbers = 1:96,
              underscore = FALSE)
