@@ -812,6 +812,7 @@ SSD_mult_CRT <- function(test,
         )
         
     } else if (test == "homogeneity") {
+        
         SSD_object <- list(
             "n1" = n1,
             "n2" = n2,

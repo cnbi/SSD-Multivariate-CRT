@@ -121,10 +121,10 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         row <- paste(rep("-", nchar(title)), collapse = "")
         cat(row, "\n")
         print_hypotheses(list_hypo)
-        browser()
+        
         # Create dataframe with results
         results_PMP <- data.frame("h" = character(),
-                                  "Prop_PMP" = numeric(),
+                                  "PMP" = numeric(),
                                   "Error" = numeric())
         names(results_PMP) <- c("Hypothesis (m)",
                                 paste("PMP|Hm"),
