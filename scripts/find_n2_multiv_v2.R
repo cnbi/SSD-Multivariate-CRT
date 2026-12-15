@@ -245,7 +245,8 @@ SSD_mult_CRT <- function(test,
         bf_cols <- setNames(rep("BF.c1", 4), c("H1", "H2", "H3", "H4"))
         bf_cols[tested] <- "BF.1c"
     } else {
-        specifications <- scenario_info[[test]]
+        
+        specifications <- scenario_info[[as.character(test)]]
         if (test != "homogeneity") {
             hypotheses <- paste0(H1, ";", H2, ";", H3)
         }
@@ -269,7 +270,7 @@ SSD_mult_CRT <- function(test,
                                       n_outcomes = n_outcomes, master.seed = master.seed,
                                       nlme_package = nlme_package, 
                                       Bayes_pack = Bayes_pack, test = test,
-                                      two_hyp = two_hyp)
+                                      two_hyp = two_hyp,  homogeneity = FALSE)
             
             ## Proportion-----------------------
             prop_BF1c_H1 <- length(which(results_H1[, "BF.1c"] > bf_thresh)) / ndatasets
@@ -326,7 +327,7 @@ SSD_mult_CRT <- function(test,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = FALSE)
             
             
             ## Proportion------------------------
@@ -369,7 +370,7 @@ SSD_mult_CRT <- function(test,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = FALSE)
             
             ## Proportion-------------------------
             prop_BF31_H3 <- length(which(results_H3[, ifelse(two_hyp, "BF.c1", "BF.31")] > bf_thresh)) / ndatasets
@@ -411,7 +412,7 @@ SSD_mult_CRT <- function(test,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = FALSE)
             
             ## Proportion--------------------------------
             prop_BF41_H4 <- length(which(results_H4[, ifelse(two_hyp, "BF.c1", "BF.41")] > bf_thresh)) / ndatasets
@@ -463,23 +464,24 @@ SSD_mult_CRT <- function(test,
             # If H1 is true----
             ## Data generation------------
             # H2 is used as the testing hypothesis for bain, but the power criterion uses Hc
-            # The reason for this is to include the equality in H1
-            data_H1 <- data_and_bf(effects = effect_sizesH4, scenario_info = specifications$H4, 
-                                   hypotheses = H2, ndatasets = ndatasets, n1 = n1,
+            # The reason for this is to include the equality in H1. 
+            #Specifications of H1 but evaluation of H2. Because the true hypothesis is H1, we use BFc1
+            data_H1 <- data_and_bf(effects = effect_sizes, scenario_info = specifications$H1, 
+                                   hypotheses = H1, ndatasets = ndatasets, n1 = n1,
                                    n2 = n2, out_specific_ICCs = out_specific_ICCs, 
                                    intersubj_between_outICC = intersubj_between_outICC,
                                    intrasubj_between_outICC = intrasubj_between_outICC,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp, homogeneity = TRUE)
             
             ## Proportion-----------------------
-            prop_BF12 <- length(which(data_H1[, "BF.12"] > bf_thresh)) / ndatasets
+            prop_BF12 <- length(which(data_H1[, "BF.1c"] > bf_thresh)) / ndatasets
             
             ## Evaluation of power criteria-----
             condition_met_H1 <- ifelse(prop_BF12 > eta, TRUE, FALSE)
-            message("Empirical eta: ", prop_BF12)
+            message("Empirical eta H1: ", prop_BF12)
             
             ## Increase sample size if condition is not met
             updated_sample <- binary_search(
@@ -512,22 +514,24 @@ SSD_mult_CRT <- function(test,
             }
             
             # If H2 is true----
-            data_H2 <- data_and_bf(effects = effect_sizesH4, scenario_info = specifications$H4, 
-                                   hypotheses = H2, ndatasets = ndatasets, n1 = n1,
+            # Specifications of H1 but evaluation of H2.
+            # Because the true hypothesis is H2, we use BF1c
+            data_H2 <- data_and_bf(effects = effect_sizesH2, scenario_info = specifications$H1, 
+                                   hypotheses = H1, ndatasets = ndatasets, n1 = n1,
                                    n2 = n2, out_specific_ICCs = out_specific_ICCs, 
                                    intersubj_between_outICC = intersubj_between_outICC,
                                    intrasubj_between_outICC = intrasubj_between_outICC,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = TRUE)
             
             ## Proportion------------------------
-            prop_BF21 <- length(which(data_H2[, "BF.21"] > bf_thresh)) / ndatasets
+            prop_BF21 <- length(which(data_H2[, "BF.c1"] > bf_thresh)) / ndatasets
             
             ## Evaluation of power criterion-----
             condition_met_H2 <- ifelse(prop_BF21 > eta, TRUE, FALSE)
-            message("Empirical eta: ", prop_BF21)
+            message("Empirical eta H2: ", prop_BF21)
             
             ## sample size is updated if condition is not met
             updated_sample <- final_binary_search(
@@ -575,9 +579,9 @@ SSD_mult_CRT <- function(test,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = FALSE)
             
-            browser()
+          
             ## Proportion-----------------------
             prop_BF1c_H1 <- length(which(data_H1[, ifelse(two_hyp, "BF.c1", "BF.1c")] > bf_thresh)) / ndatasets
             # browser()
@@ -619,7 +623,7 @@ SSD_mult_CRT <- function(test,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = FALSE)
             
             ## Proportion------------------------
             prop_BF2c_H2 <- length(which(data_H2[, ifelse(two_hyp, "BF.c1", "BF.2c")] > bf_thresh)) / ndatasets
@@ -661,7 +665,7 @@ SSD_mult_CRT <- function(test,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = FALSE)
             
             ## Proportion-------------------------
             prop_BF3c_H3 <- length(which(data_H3[, ifelse(two_hyp, "BF.c1", "BF.3c")] > bf_thresh)) / ndatasets
@@ -704,7 +708,7 @@ SSD_mult_CRT <- function(test,
                                    n_outcomes = n_outcomes, master.seed = master.seed,
                                    nlme_package = nlme_package, 
                                    Bayes_pack = Bayes_pack, test = test,
-                                   two_hyp = two_hyp)
+                                   two_hyp = two_hyp,  homogeneity = FALSE)
             
             ## Proportion--------------------------------
             if (two_hyp) {
@@ -811,9 +815,10 @@ SSD_mult_CRT <- function(test,
         SSD_object <- list(
             "n1" = n1,
             "n2" = n2,
-            "Empitical.prob" = list(
-            "Proportion.BF12" = prop_BF12,
-            "Proportion.BF21" = prop_BF21),
+            "Empirical.prob" = list(
+                "Proportion.BF12" = prop_BF12,
+                "Proportion.BF21" = prop_BF21
+            ),
             "bf_thresh" = bf_thresh,
             "Desired.prob" = eta,
             "data" = list(results_H1 = data_H1, results_H2 = data_H2)

@@ -749,7 +749,6 @@ ICCs_nlme <- function(multilevel_object, n_outcomes) {
 data_and_bf <- function(effects,
                         scenario_info,
                         hypotheses,
-                        homogeneity = FALSE,
                         ndatasets,
                         n1,
                         n2,
@@ -761,7 +760,8 @@ data_and_bf <- function(effects,
                         nlme_package,
                         Bayes_pack,
                         test,
-                        two_hyp = FALSE) {
+                        two_hyp = FALSE,
+                        homogeneity) {
     data_set <- gen_multiv_data(
         ndatasets = ndatasets,
         n1 = n1,
@@ -772,7 +772,8 @@ data_and_bf <- function(effects,
         intrasubj_between_outICC = intrasubj_between_outICC,
         n_outcomes = n_outcomes,
         master.seed = master.seed,
-        nlme_package = nlme_package
+        nlme_package = nlme_package, 
+        homogeneity = homogeneity
     )
     # if (two_hyp == TRUE) {
     #     results <- matrix(
@@ -791,7 +792,7 @@ data_and_bf <- function(effects,
     #     )
     #     
     # }
-   
+
     results <- matrix(
                 NA,
                 nrow = ndatasets,
@@ -810,7 +811,6 @@ data_and_bf <- function(effects,
             test,
             two_hyp = two_hyp
         )
-        
         results[i, ] <- vapply(scenario_info$ind, function(m)
             extract_res(output_BF, m), numeric(1))
         

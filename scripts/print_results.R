@@ -127,13 +127,12 @@ print_results_multiv <- function(object_result, test, list_hypo) {
                                   "Prop_PMP" = numeric(),
                                   "Error" = numeric())
         names(results_PMP) <- c("Hypothesis (m)",
-                                paste("P(PMP | Hm)"),
+                                paste("PMP|Hm"),
                                 "Error")
         results_BF <- data.frame("h" = character(),
                                  "Med_BF" = numeric())
         names(results_BF) <- c("Hypothesis (m)",
-                               paste("BF.m > ", object_result$bf_thresh, "| Hm"),
-                               paste("BF.m > ", object_result$bf_thresh, "| Hm"))
+                               paste("P(BF.m > ", object_result$bf_thresh, ")| Hm"))
         
         # First columns
         for (h in 1:length(list_hypo)) {
@@ -144,21 +143,21 @@ print_results_multiv <- function(object_result, test, list_hypo) {
         }
         # Second columns
         results_PMP[1, 2] <- mean(object_result$data$results_H1[, "PMP.1"])
-        results_PMP[2, 2] <- mean(object_result$data$results_H2[, "PMP.2"])
+        results_PMP[2, 2] <- 1 - mean(object_result$data$results_H2[, "PMP.1"])
         
         results_BF[1, 2] <- object_result$Empirical.prob$Proportion.BF12
         results_BF[2, 2] <- object_result$Empirical.prob$Proportion.BF21
         
         # Third column
         results_PMP[1, 3] <- 1 - mean(object_result$data$results_H1[, "PMP.1"])
-        results_PMP[2, 3] <- 1 - mean(object_result$data$results_H2[, "PMP.2"])
+        results_PMP[2, 3] <- mean(object_result$data$results_H2[, "PMP.1"])
         
         # Print results
         cat("Number of clusters: ", object_result$n2, "\n")
         cat("Cluster size: ", object_result$n1, "\n")
         stargazer::stargazer(results_BF, type = "text", summary = FALSE)
         # Print eta
-        cat("\n", paste(c("\u03B7 = ", object_result$eta)), "\n")
+        cat("\n", paste(c("\u03B7 = ", object_result$Desired.prob)), "\n")
         cat("\n")
         cat("\n", "Note: In the table, Hm is compared to the other hypothesis under study", "\n")
         # Print BF

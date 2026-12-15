@@ -19,7 +19,7 @@ gen_multiv_data <- function(ndatasets,
                             intrasubj_between_outICC,
                             n_outcomes,
                             master.seed,
-                            homogeneity = FALSE,
+                            homogeneity,
                             nlme_package) {
     if (homogeneity == TRUE) {
         marginal_variances <- c(30, 30)

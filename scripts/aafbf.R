@@ -90,11 +90,11 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
             Bf <- bain::bain(estimates, hypotheses, n = effective_n, Sigma = sigma)
             Bf1u <- Bf$fit$Fit[1] / Bf$fit$Com[1]
             Bf1c <- Bf$fit$BF.c[1]
-            PMP1c <- Bf$fit$PMPc[1]
+            PMP1 <- Bf$fit$PMPc[1]
             # browser()
             if (two_hyp == TRUE) {
                 Bfc1 <- 1 / Bf1c
-                PMPc <- 1 - PMP1c
+                PMPc <- 1 - PMP1
             } else if (test == "intersection-union") {
                 Bfcu <- Bf$fit$Fit[5] / Bf$fit$Com[5] 
                 Bfc1 <- 1/Bf$fit$BF.c[1] # 1/BF1c
@@ -124,13 +124,10 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
                 PMP3c <- Bf$fit$PMPc[3]
                 
             } else if (test == "homogeneity") {
-                # The tested hypothesis is actually H2
-                Bf2u <- Bf$fit$Fit[1] / Bf$fit$Com[1]
-                Bf21 <- Bf$fit$BF.c[1] # BF2c
-                Bf1u <- Bf$fit$Fit[3] / Bf$fit$Com[3] #BFcu
-                Bf12 <- Bf1u / Bf2u #BFc2
-                PMP2 <- Bf$fit$PMPc[1] #PMPH2
-                PMP1 <- Bf$fit$PMPc[3] #PMPH1
+                
+                Bf2u <- Bf$fit$Fit[3] / Bf$fit$Com[3]
+                Bf21 <- Bf2u/Bf1u
+                PMP2 <- 1 - PMP1
             }
             
         }
@@ -148,11 +145,11 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
                 good_result <- TRUE
             }
         } else if (test == "homogeneity") {
-            if (any(is.na(c(Bf21, Bf12)))) {
+            if (any(is.na(c(Bf21, Bf1c)))) {
                 good_result <- FALSE
-            } else if (any(is.nan(c(Bf21, Bf12)))) {
+            } else if (any(is.nan(c(Bf21, Bf1c)))) {
                 good_result <- FALSE
-            } else if (any(is.null(c(Bf21, Bf12)))) {
+            } else if (any(is.null(c(Bf21, Bf1c)))) {
                 good_result <- FALSE 
             } else {
                 good_result <- TRUE
@@ -173,22 +170,22 @@ BF_multiv <- function(estimates, sigma, effective_n, hypotheses, pack, test, dif
     
     if (two_hyp) {
         results <- list(BF.1u = Bf1u, BF.1c = Bf1c, BF.c1 = Bfc1,
-                        PMP.1 = PMP1c, PMP.c = PMPc)
+                        PMP.1 = PMP1, PMP.c = PMPc)
     } else if (test == "intersection-union") {
         results <- list(BF.1u = Bf1u, BF.2u = Bf2u, BF.3u = Bf3u,  BF.cu = Bfcu,
                         BF.12 = Bf12, BF.13 = Bf13, 
                         BF.21 = Bf21, BF.31 = Bf31, BF.c1 = Bfc1,
                         BF.1c = Bf1c, BF.2c = Bf2c, BF.3c = Bf3c,
-                        PMP.1 = PMP1c, PMP.2 = PMP2c, PMP.3 = PMP3c, PMP.c = PMPc)
+                        PMP.1 = PMP1, PMP.2 = PMP2c, PMP.3 = PMP3c, PMP.c = PMPc)
     } else if (test == "homogeneity") {
         results <- list(BF.1u = Bf1u, BF.2u = Bf2u,
-                        BF.12 = Bf12, BF.21 = Bf21,
+                        BF.1c = Bf1c, BF.c1 = Bf21,
                         PMP.1 = PMP1, PMP.2 = PMP2)
     } else if (test == "omnibus") {
         results <- list(BF.1u = Bf1u, BF.2u = Bf2u, BF.3u = Bf3u, BF.cu = Bfcu,
                         BF.1c = Bf1c, BF.2c = Bf2c, BF.3c = Bf3c,
                         BF.c1 = Bfc1, BF.c2 = Bfc2, BF.c3 = Bfc3,
-                        PMP.1 = PMP1c, PMP.2 = PMP2c, PMP.3 = PMP3c, PMP.c = PMPc)
+                        PMP.1 = PMP1, PMP.2 = PMP2c, PMP.3 = PMP3c, PMP.c = PMPc)
     }
     return(results)
 }
