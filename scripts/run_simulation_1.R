@@ -57,30 +57,35 @@ fig_spec <- function(figure, test, ...) {
 }
 
 eff_grid <- c(0.1, 0.3, 0.5, 0.7, 0.9)
+# All unique pairs with eff_size1 != eff_size2 (10 pairs total)
+eff_pairs <- t(combn(eff_grid, 2))
+
+# Reversed order (eff_size1 > eff_size2) required by homogeneity tests (f8, f9)
+eff_pairs_homog <- eff_pairs[, c(2, 1)]
 
 default_specs <- list(
     # --- Intersection-union
     f1 = fig_spec("f1", "intersection-union"),
-    f2 = fig_spec("f2", "intersection-union", eff_size = eff_grid,
+    f2 = fig_spec("f2", "intersection-union", eff_size = eff_pairs,
                   intersubj_between_outICC = 0.025, intrasubj_between_outICC = 0.5),
-    f3 = fig_spec("f3", "intersection-union", eff_size = eff_grid,
+    f3 = fig_spec("f3", "intersection-union", eff_size = eff_pairs,
                   out_specific_ICC = 0.05, intersubj_between_outICC = 0.025,
                   intrasubj_between_outICC = 0.5, bf_thresh = c(3, 5, 10)),
     # --- Omnibus
     f4 = fig_spec("f4", "omnibus"),
-    f5 = fig_spec("f5", "omnibus", eff_size = eff_grid,
+    f5 = fig_spec("f5", "omnibus", eff_size = eff_pairs,
                   intersubj_between_outICC = 0.025, intrasubj_between_outICC = 0.5),
-    f6 = fig_spec("f6", "omnibus", eff_size = eff_grid,
+    f6 = fig_spec("f6", "omnibus", eff_size = eff_pairs,
                   out_specific_ICC = 0.05, intersubj_between_outICC = 0.025,
                   intrasubj_between_outICC = 0.5, bf_thresh = c(3, 5, 10)),
     # --- Homogeneity
     # homogeneity needs eff_size1 >= eff_size2 (check_inputs), so the pair is reversed
     f7 = fig_spec("f7", "homogeneity", eff_size = matrix(c(0.5, 0.3), nrow = 1),
                   delta = 0.3),
-    f8 = fig_spec("f8", "homogeneity", eff_size = eff_grid,
+    f8 = fig_spec("f8", "homogeneity", eff_size = eff_pairs_homog,
                   intersubj_between_outICC = 0.025, intrasubj_between_outICC = 0.5,
                   delta = c(0.2, 0.3)),
-    f9 = fig_spec("f9", "homogeneity", eff_size = eff_grid,
+    f9 = fig_spec("f9", "homogeneity", eff_size = eff_pairs_homog,
                   out_specific_ICC = 0.05, intersubj_between_outICC = 0.025,
                   intrasubj_between_outICC = 0.5, bf_thresh = c(3, 5, 10),
                   delta = 0.3)
