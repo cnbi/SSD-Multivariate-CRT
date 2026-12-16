@@ -4,128 +4,42 @@
 # simulation function for second project
 # name_results: characters. Name which will be use fo saving results
 # name_times: characters. Name which will be use fo saving time results
-run_simulation <- function(Row, name_results, name_times, design_matrix, results_folder, two_hyp = FALSE){
-    # Start time
-    start_time <- Sys.time()
-    
-    # Actual simulation
-    ssd_results <- SSD_mult_CRT(test = design_matrix[Row, "test"], 
-                                effect_sizes = c(design_matrix[Row, "eff_size1"], design_matrix[Row, "eff_size2"]), 
-                                n1 = design_matrix[Row, "n1"],
-                                n2 = design_matrix[Row, "n2"], 
-                                ndatasets = 1000,
-                                out_specific_ICCs = c(design_matrix[Row, "out_specific_ICC"], 0.1), 
-                                intersubj_between_outICC = design_matrix[Row, "intersubj_between_outICC"], 
-                                intrasubj_between_outICC = design_matrix[Row, "intrasubj_between_outICC"],
-                                bf_thresh = design_matrix[Row, "bf_thresh"], eta = design_matrix[Row, "eta"], 
-                                fixed = as.character(design_matrix[Row, "fixed"]), max = 500, 
-                                Bayes_pack = as.character(design_matrix[Row, "Bayes_pack"]),
-                                master.seed = design_matrix[Row, "seed"],
-                                difference = design_matrix[Row, "delta"],
-                                min = 6, nlme_package = FALSE, density = FALSE, # This is only for homogeneity
-                                two_hyp = two_hyp)
-    
-    # Save results
-    end_time <- Sys.time()
-    file_name <- file.path(results_folder, paste0(name_results, Row, ".RDS"))
-    saveRDS(ssd_results, file = file_name)
-    
-    # Save running time
-    running_time <- as.numeric(difftime(end_time,start_time, units = "mins"))
-    time_name <- file.path(results_folder, paste0(name_times, Row, ".RDS"))
-    saveRDS(running_time, file = time_name)
-    
-    # Clean
-    rm(ssd_results)
-    gc()
-    return(NULL)
-}
-
-# Simulation parallelised
-#required_fx: Vector with the objects and functions required to run the simulation.
-## It includes name_results, name_times, seed, function needed.
-
-simulation_parallelised <- function(design_matrix, folder, nclusters, parall,
-                                    required_fx){
-    
-    # Packages
-    if (!require(parallel)) {install.packages("parallel")}
-    if (!require(foreach)) {install.packages("foreach")}
-    if (!require(doParallel)) {install.packages("doParallel")}
-    if (!require(dplyr)) {install.packages("dplyr")}
-    if (!require(future.apply)) {install.packages("future.apply")}
-    
-    # Required variables
-    nrow_design <- nrow(design_matrix)
-    name_res <- required_fx[1]
-    name_t <- required_fx[2]
-    
-    if (parall == "Parallel") {
-        # Detect
-        if (missing(nclusters)) {
-            ncluster <- detectCores() / 2
-        } else {
-            ncluster <- nclusters
-        }
-        # Create clusters and register them
-        cl <- makeCluster(ncluster, type = "FORK")
-        # Apply simulation
-        clusterMap(cl, run_simulation, Row = 1:nrow_design,
-                   MoreArgs = list(
-                       name_results = name_res,
-                       name_times = name_t,
-                       design_matrix = design_matrix,
-                       results_folder = folder,
-                       seed = seed)
-        )
-        # Stop parallelisation
-        stopCluster(cl)
-        
-    } else if (parall == "forEach") {
-        # Detect
-        if (missing(nclusters)) {
-            ncluster <- detectCores() / 2
-        } else {
-            ncluster <- nclusters
-        }
-        
-        # Create clusters and register them
-        cl <- makeCluster(ncluster, type = "FORK")
-        registerDoParallel(cl)
-        # Distribute rows into clusters
-        rows_divided <- split(seq(nrow_design), 1:ncluster)
-        # Export libraries, functions and variables
-        # clusterExport(cl)
-        #clusterExport(cl, required_fx, varlist = c("run_simulation", "SSD_mult_CRT"))
-        # Parallelisation
-        
-        foreach(Rows = rows_divided, .errorhandling = "remove") %dopar% {
-            run_simulation(Row = Rows, name_results = name_res, name_times = name_t,
-                           design_matrix = design_matrix, results_folder = folder,
-                           seed = seed)
-        }
-        # Stop clusters
-        stopCluster(cl)
-        stopImplicitCluster()
-        
-    } else if (parall == "future") {
-        if (missing(nclusters)) {
-            nclusters <- detectCores() / 2
-        } else {
-            nclusters <- nclusters
-        }
-        plan(multisession, workers = nclusters)
-        rows_to_run <- 1:nrow_design
-        future_lapply(rows_to_run, function(Row){
-            run_simulation(Row, name_results = name_res, name_times = name_t,
-                           design_matrix = design_matrix, results_folder = folder,
-                           seed = seed)
-        })
-        
-    }
-    
-}
-
+# run_simulation <- function(Row, name_results, name_times, design_matrix, results_folder, two_hyp = FALSE){
+#     # Start time
+#     start_time <- Sys.time()
+#     
+#     # Actual simulation
+#     ssd_results <- SSD_mult_CRT(test = design_matrix[Row, "test"], 
+#                                 effect_sizes = c(design_matrix[Row, "eff_size1"], design_matrix[Row, "eff_size2"]), 
+#                                 n1 = design_matrix[Row, "n1"],
+#                                 n2 = design_matrix[Row, "n2"], 
+#                                 ndatasets = 1000,
+#                                 out_specific_ICCs = c(design_matrix[Row, "out_specific_ICC"], 0.1), 
+#                                 intersubj_between_outICC = design_matrix[Row, "intersubj_between_outICC"], 
+#                                 intrasubj_between_outICC = design_matrix[Row, "intrasubj_between_outICC"],
+#                                 bf_thresh = design_matrix[Row, "bf_thresh"], eta = design_matrix[Row, "eta"], 
+#                                 fixed = as.character(design_matrix[Row, "fixed"]), max = 500, 
+#                                 Bayes_pack = as.character(design_matrix[Row, "Bayes_pack"]),
+#                                 master.seed = design_matrix[Row, "seed"],
+#                                 difference = design_matrix[Row, "delta"],
+#                                 min = 6, nlme_package = FALSE, density = FALSE, # This is only for homogeneity
+#                                 two_hyp = two_hyp)
+#     
+#     # Save results
+#     end_time <- Sys.time()
+#     file_name <- file.path(results_folder, paste0(name_results, Row, ".RDS"))
+#     saveRDS(ssd_results, file = file_name)
+#     
+#     # Save running time
+#     running_time <- as.numeric(difftime(end_time,start_time, units = "mins"))
+#     time_name <- file.path(results_folder, paste0(name_times, Row, ".RDS"))
+#     saveRDS(running_time, file = time_name)
+#     
+#     # Clean
+#     rm(ssd_results)
+#     gc()
+#     return(NULL)
+# }
 
 # Collect results in a matrix---------------------------------------------
 collect_results <- function(design_matrix, results_folder, finding, name_results, test,
@@ -224,11 +138,10 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
         
     } else if (test == "homogeneity") {
         new_matrix <- matrix(NA, nrow = nrow(design_matrix), ncol = 10)
-
+        
         # Extract results
         for (row_design in rows) {
             stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
-            # browser()
             n2 <- stored_result$n2
             n1 <- stored_result$n1
             median.BF1c <- median(stored_result$data$results_H1[, "BF.1c"])
@@ -258,7 +171,6 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
             stored_result <- readRDS(paste0(results_folder, results_name, row_design, ".RDS"))
             n2 <- stored_result$n2
             n1 <- stored_result$n1
-            browser()
             median.BF12 <- median(stored_result$data$results_H1[, "BF.12"])
             median.BF13 <- median(stored_result$data$results_H1[, "BF.13"])
             median.BF14 <- median(stored_result$data$results_H1[, "BF.1c"])
@@ -286,8 +198,8 @@ collect_results <- function(design_matrix, results_folder, finding, name_results
         }
         # create final data frame
         new_matrix <- as.data.frame(cbind(design_matrix, new_matrix))
-        colnames(new_matrix) <- c(names(design_matrix), "median.BF14",
-                                  "mean.PMP2.H1", "mean.PMP3.H1", "mean.PMP1",
+        colnames(new_matrix) <- c(names(design_matrix), "median.BF12",
+                                  "median.BF13", "median.BF14", "mean.PMP1",
                                   "median.BF21", "median.BF2c", "mean.PMP2",
                                   "median.BF31", "median.BF3c", "mean.PMP3",
                                   "median.BF41", "mean.PMP4", "eta.PMP1",
@@ -378,19 +290,19 @@ run_power <- function(Row, name_results, name_times, design_matrix, results_fold
     
     # Actual simulation
     ssd_results <- power_mult_CRT(test = design_matrix[Row, "test"], 
-                                effect_sizes = c(design_matrix[Row, "eff_size1"], design_matrix[Row, "eff_size2"]), 
-                                n1 = design_matrix[Row, "n1"],
-                                n2 = 8, 
-                                ndatasets = 1000,
-                                out_specific_ICC = c(design_matrix[Row, "out_specific_ICC"], 0.1), 
-                                intersubj_between_outICC = design_matrix[Row, "intersubj_between_outICC"], 
-                                intrasubj_between_outICC = design_matrix[Row, "intrasubj_between_outICC"],
-                                pmp_thresh = design_matrix[Row, "pmp_thresh"], eta = design_matrix[Row, "eta"], 
-                                fixed = as.character(design_matrix[Row, "fixed"]), max = 500, 
-                                Bayes_pack = as.character(design_matrix[Row, "Bayes_pack"]),
-                                master.seed = design_matrix[Row, "seed"],
-                                difference = design_matrix[Row, "delta"],
-                                min = 6, nlme_package = FALSE, density = FALSE) # This is only for homogeneity
+                                  effect_sizes = c(design_matrix[Row, "eff_size1"], design_matrix[Row, "eff_size2"]), 
+                                  n1 = design_matrix[Row, "n1"],
+                                  n2 = 8, 
+                                  ndatasets = 1000,
+                                  out_specific_ICC = c(design_matrix[Row, "out_specific_ICC"], 0.1), 
+                                  intersubj_between_outICC = design_matrix[Row, "intersubj_between_outICC"], 
+                                  intrasubj_between_outICC = design_matrix[Row, "intrasubj_between_outICC"],
+                                  pmp_thresh = design_matrix[Row, "pmp_thresh"], eta = design_matrix[Row, "eta"], 
+                                  fixed = as.character(design_matrix[Row, "fixed"]), max = 500, 
+                                  Bayes_pack = as.character(design_matrix[Row, "Bayes_pack"]),
+                                  master.seed = design_matrix[Row, "seed"],
+                                  difference = design_matrix[Row, "delta"],
+                                  min = 6, nlme_package = FALSE, density = FALSE) # This is only for homogeneity
     
     # Save results
     end_time <- Sys.time()
